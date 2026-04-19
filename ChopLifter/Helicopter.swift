@@ -2,26 +2,24 @@ import SpriteKit
 
 class Helicopter: SKNode {
 
-    // MARK: - Sprite textures
+    // MARK: - Sprite textures (7-frame rotor animation per direction)
 
-    private let texRight: SKTexture = {
-        let t = SKTexture(imageNamed: "heli_left"); t.filteringMode = .nearest; return t
-    }()
-    private let texLeft: SKTexture = {
-        let t = SKTexture(imageNamed: "heli_right"); t.filteringMode = .nearest; return t
-    }()
-    private let texHalfRight: SKTexture = {
-        let t = SKTexture(imageNamed: "heli_half_left"); t.filteringMode = .nearest; return t
-    }()
-    private let texHalfLeft: SKTexture = {
-        let t = SKTexture(imageNamed: "heli_half_right"); t.filteringMode = .nearest; return t
-    }()
+    private static func loadFrames(prefix: String, count: Int) -> [SKTexture] {
+        (0..<count).map { i in
+            let t = SKTexture(imageNamed: "\(prefix)_\(i)")
+            t.filteringMode = .nearest
+            return t
+        }
+    }
+
+    private lazy var framesRight = Helicopter.loadFrames(prefix: "heli_right", count: 7)
+    private lazy var framesLeft  = Helicopter.loadFrames(prefix: "heli_left", count: 7)
 
     // MARK: - Visual nodes
 
     private var bodyNode: SKSpriteNode!
 
-    private let spriteSize = CGSize(width: 140, height: 58)
+    private let spriteSize = CGSize(width: 170, height: 78)
 
     // MARK: - Properties
 
@@ -33,9 +31,6 @@ class Helicopter: SKNode {
 
     /// Brief cooldown after a facing change to prevent ping-pong flicker
     private var transitionCooldown: TimeInterval = 0
-
-    /// Remembers last lateral direction so forward-facing picks the right half sprite
-    private var lastLateralFacing: FacingDirection = .right
 
     /// Current visual tilt angle (radians). Positive = nose tilts left-down, negative = nose tilts right-down.
     private var currentTiltAngle: CGFloat = 0
@@ -63,9 +58,16 @@ class Helicopter: SKNode {
     // MARK: - Visual setup
 
     private func buildVisual() {
-        bodyNode = SKSpriteNode(texture: texRight, size: spriteSize)
+        bodyNode = SKSpriteNode(texture: framesRight[0], size: spriteSize)
         bodyNode.name = "heliBody"
         addChild(bodyNode)
+        startRotorAnimation()
+    }
+
+    private func startRotorAnimation() {
+        let frames = facing == .left ? framesLeft : framesRight
+        let animate = SKAction.animate(with: frames, timePerFrame: 0.03, resize: false, restore: false)
+        bodyNode.run(SKAction.repeatForever(animate), withKey: "rotor")
     }
 
     private func setupPhysics() {
@@ -149,31 +151,14 @@ class Helicopter: SKNode {
         bodyNode.zRotation = currentTiltAngle
     }
 
-    // MARK: - Facing with transition animation
+    // MARK: - Facing
 
     func setFacing(_ direction: FacingDirection) {
         guard direction != facing, transitionCooldown <= 0 else { return }
+        guard direction == .left || direction == .right else { return }
 
-        let oldFacing = facing
         facing = direction
-
-        if direction == .left || direction == .right {
-            lastLateralFacing = direction
-        }
-
-        // Direct texture swap with brief crossfade — no intermediate half-turn
-        // sprites, which have different visual proportions and cause a size pop.
-        let targetTexture: SKTexture?
-        switch direction {
-        case .right:  targetTexture = texRight
-        case .left:   targetTexture = texLeft
-        case .forward:
-            targetTexture = lastLateralFacing == .right ? texHalfRight : texHalfLeft
-        }
-
-        guard let tex = targetTexture else { return }
-        bodyNode.removeAction(forKey: "facingTransition")
-        bodyNode.texture = tex
+        startRotorAnimation()
         bodyNode.size = spriteSize
         transitionCooldown = 0.2
     }
@@ -184,23 +169,21 @@ class Helicopter: SKNode {
         guard state != .destroyed else { return nil }
 
         let halfW = bodyNode.size.width / 2
-        let halfH = bodyNode.size.height / 2
         let bulletOffset: CGPoint
         let bulletDirection: CGVector
 
         switch facing {
         case .right:
-            // Tilt adjusts firing angle: negative tilt → nose down-right
-            let angle = currentTiltAngle  // negative when tilting right
+            let angle = currentTiltAngle
             bulletOffset = CGPoint(x: halfW + 5, y: 0)
             bulletDirection = CGVector(dx: cos(angle), dy: sin(angle))
         case .left:
-            let angle = CGFloat.pi + currentTiltAngle  // positive tilt when moving left
+            let angle = CGFloat.pi + currentTiltAngle
             bulletOffset = CGPoint(x: -(halfW + 5), y: 0)
             bulletDirection = CGVector(dx: cos(angle), dy: sin(angle))
         case .forward:
-            bulletOffset = CGPoint(x: 0, y: -(halfH + 5))
-            bulletDirection = CGVector(dx: 0, dy: -1)
+            bulletOffset = CGPoint(x: halfW + 5, y: 0)
+            bulletDirection = CGVector(dx: 1, dy: 0)
         }
 
         let bullet = Bullet(owner: .player, direction: bulletDirection, speed: GameConfig.playerBulletSpeed)
@@ -320,18 +303,17 @@ class Helicopter: SKNode {
         passengers = 0
         state = .flying
         facing = .right
-        lastLateralFacing = .right
         isInvulnerable = false
         transitionCooldown = 0
         alpha = 1.0
 
-        bodyNode.texture = texRight
         bodyNode.colorBlendFactor = 0
         bodyNode.alpha = 1.0
         bodyNode.zRotation = 0
         bodyNode.size = spriteSize
         bodyNode.removeAllActions()
         currentTiltAngle = 0
+        startRotorAnimation()
 
         removeAction(forKey: "invulnerability")
         setupPhysics()
