@@ -21,12 +21,7 @@ class Helicopter: SKNode {
 
     private var bodyNode: SKSpriteNode!
 
-    /// Display size when high in the air.
-    private let flightSpriteSize = CGSize(width: 140, height: 58)
-
-    /// Display size when close to the landing pad / grounded.
-    private let groundSpriteSize = CGSize(width: 104, height: 43)
-    private var isUsingCompactVisuals = false
+    private let spriteSize = CGSize(width: 140, height: 58)
 
     // MARK: - Properties
 
@@ -36,10 +31,7 @@ class Helicopter: SKNode {
     var passengers: Int = 0
     var isInvulnerable: Bool = false
 
-    /// Tracks whether a facing-transition animation is playing
-    private var isTransitioning = false
-
-    /// Brief cooldown after a transition finishes to prevent ping-pong flicker
+    /// Brief cooldown after a facing change to prevent ping-pong flicker
     private var transitionCooldown: TimeInterval = 0
 
     /// Remembers last lateral direction so forward-facing picks the right half sprite
@@ -71,15 +63,13 @@ class Helicopter: SKNode {
     // MARK: - Visual setup
 
     private func buildVisual() {
-        bodyNode = SKSpriteNode(texture: texRight, size: flightSpriteSize)
+        bodyNode = SKSpriteNode(texture: texRight, size: spriteSize)
         bodyNode.name = "heliBody"
         addChild(bodyNode)
-        isUsingCompactVisuals = false
-        updateVisualSize()
     }
 
     private func setupPhysics() {
-        let physSize = CGSize(width: flightSpriteSize.width * 0.65, height: flightSpriteSize.height * 0.65)
+        let physSize = CGSize(width: spriteSize.width * 0.65, height: spriteSize.height * 0.65)
         let body = SKPhysicsBody(rectangleOf: physSize)
         body.isDynamic = true
         body.allowsRotation = false
@@ -132,7 +122,6 @@ class Helicopter: SKNode {
 
         position = CGPoint(x: newX, y: newY)
         updateTilt(dx: dx, deltaTime: deltaTime)
-        updateVisualSize()
     }
 
     // MARK: - Directional Tilt
@@ -163,7 +152,7 @@ class Helicopter: SKNode {
     // MARK: - Facing with transition animation
 
     func setFacing(_ direction: FacingDirection) {
-        guard direction != facing, !isTransitioning, transitionCooldown <= 0 else { return }
+        guard direction != facing, transitionCooldown <= 0 else { return }
 
         let oldFacing = facing
         facing = direction
@@ -172,74 +161,21 @@ class Helicopter: SKNode {
             lastLateralFacing = direction
         }
 
-        // Build the transition frame sequence
-        switch (oldFacing, direction) {
-        case (.right, .left):
-            animateTransition(frames: [texHalfRight, texHalfLeft, texLeft])
-        case (.left, .right):
-            animateTransition(frames: [texHalfLeft, texHalfRight, texRight])
-        case (.right, .forward):
-            animateTransition(frames: [texHalfRight])
-        case (.left, .forward):
-            animateTransition(frames: [texHalfLeft])
-        case (.forward, .right):
-            animateTransition(frames: [texHalfRight, texRight])
-        case (.forward, .left):
-            animateTransition(frames: [texHalfLeft, texLeft])
-        default:
-            break
+        // Direct texture swap with brief crossfade — no intermediate half-turn
+        // sprites, which have different visual proportions and cause a size pop.
+        let targetTexture: SKTexture?
+        switch direction {
+        case .right:  targetTexture = texRight
+        case .left:   targetTexture = texLeft
+        case .forward:
+            targetTexture = lastLateralFacing == .right ? texHalfRight : texHalfLeft
         }
-    }
 
-    private func animateTransition(frames: [SKTexture]) {
-        isTransitioning = true
+        guard let tex = targetTexture else { return }
         bodyNode.removeAction(forKey: "facingTransition")
-
-        let frameTime: TimeInterval = 0.08
-        var actions: [SKAction] = []
-        for tex in frames {
-            actions.append(SKAction.setTexture(tex, resize: false))
-            actions.append(SKAction.wait(forDuration: frameTime))
-        }
-        actions.append(SKAction.run { [weak self] in
-            self?.isTransitioning = false
-            self?.transitionCooldown = 0.2
-            self?.updateVisualSize()
-        })
-
-        bodyNode.run(SKAction.sequence(actions), withKey: "facingTransition")
-    }
-
-    private func updateVisualSize() {
-        let targetSize = currentDisplaySize()
-        guard bodyNode.size != targetSize else { return }
-
-        bodyNode.removeAction(forKey: "sizeTransition")
-        let resizeDuration: TimeInterval = isTransitioning ? 0.14 : 0.08
-        bodyNode.run(SKAction.resize(toWidth: targetSize.width, height: targetSize.height, duration: resizeDuration),
-                     withKey: "sizeTransition")
-    }
-
-    private func currentDisplaySize() -> CGSize {
-        if state == .grounded {
-            isUsingCompactVisuals = true
-            return groundSpriteSize
-        }
-
-        // Use hysteresis so hovering near the low-altitude boundary doesn't cause
-        // frame-to-frame size popping while turning or bobbing.
-        let compactEnterThreshold = GameConfig.groundLevel + 135
-        let compactExitThreshold = GameConfig.groundLevel + 165
-
-        if isUsingCompactVisuals {
-            if position.y >= compactExitThreshold {
-                isUsingCompactVisuals = false
-            }
-        } else if position.y <= compactEnterThreshold {
-            isUsingCompactVisuals = true
-        }
-
-        return isUsingCompactVisuals ? groundSpriteSize : flightSpriteSize
+        bodyNode.texture = tex
+        bodyNode.size = spriteSize
+        transitionCooldown = 0.2
     }
 
     // MARK: - Combat
@@ -356,12 +292,10 @@ class Helicopter: SKNode {
         state = .grounded
         currentTiltAngle = 0
         bodyNode.zRotation = 0
-        updateVisualSize()
     }
 
     func takeOff() {
         state = .flying
-        updateVisualSize()
     }
 
     // MARK: - Passengers
@@ -388,7 +322,6 @@ class Helicopter: SKNode {
         facing = .right
         lastLateralFacing = .right
         isInvulnerable = false
-        isTransitioning = false
         transitionCooldown = 0
         alpha = 1.0
 
@@ -396,13 +329,11 @@ class Helicopter: SKNode {
         bodyNode.colorBlendFactor = 0
         bodyNode.alpha = 1.0
         bodyNode.zRotation = 0
-        bodyNode.size = flightSpriteSize
+        bodyNode.size = spriteSize
         bodyNode.removeAllActions()
-        isUsingCompactVisuals = false
         currentTiltAngle = 0
 
         removeAction(forKey: "invulnerability")
         setupPhysics()
-        updateVisualSize()
     }
 }
