@@ -2,24 +2,24 @@ import SpriteKit
 
 class Helicopter: SKNode {
 
-    // MARK: - Sprite textures (7-frame rotor animation per direction)
+    // MARK: - Sprite textures
+    // All textures are LEFT-facing. Right-facing is achieved via xScale = -1.
 
-    private static func loadFrames(prefix: String, count: Int) -> [SKTexture] {
-        (0..<count).map { i in
-            let t = SKTexture(imageNamed: "\(prefix)_\(i)")
-            t.filteringMode = .nearest
-            return t
-        }
+    private static func loadTexture(_ name: String) -> SKTexture {
+        let t = SKTexture(imageNamed: name)
+        t.filteringMode = .nearest
+        return t
     }
 
-    private lazy var framesRight = Helicopter.loadFrames(prefix: "heli_right", count: 7)
-    private lazy var framesLeft  = Helicopter.loadFrames(prefix: "heli_left", count: 7)
+    private lazy var texIdle    = Helicopter.loadTexture("chopper")
+    private lazy var texFire    = Helicopter.loadTexture("chopper_fire")
+    private lazy var texDamaged = (0..<3).map { Helicopter.loadTexture("chopper_damaged_\($0)") }
 
     // MARK: - Visual nodes
 
     private var bodyNode: SKSpriteNode!
 
-    private let spriteSize = CGSize(width: 170, height: 78)
+    private let spriteSize = CGSize(width: 180, height: 88)
 
     // MARK: - Properties
 
@@ -28,11 +28,9 @@ class Helicopter: SKNode {
     var health: Int = GameConfig.helicopterHealth
     var passengers: Int = 0
     var isInvulnerable: Bool = false
+    private(set) var isFiring: Bool = false
 
-    /// Brief cooldown after a facing change to prevent ping-pong flicker
     private var transitionCooldown: TimeInterval = 0
-
-    /// Current visual tilt angle (radians). Positive = nose tilts left-down, negative = nose tilts right-down.
     private var currentTiltAngle: CGFloat = 0
 
     // MARK: - Computed properties
@@ -58,16 +56,18 @@ class Helicopter: SKNode {
     // MARK: - Visual setup
 
     private func buildVisual() {
-        bodyNode = SKSpriteNode(texture: framesRight[0], size: spriteSize)
+        bodyNode = SKSpriteNode(texture: texIdle, size: spriteSize)
         bodyNode.name = "heliBody"
         addChild(bodyNode)
-        startRotorAnimation()
+        updateVisual()
     }
 
-    private func startRotorAnimation() {
-        let frames = facing == .left ? framesLeft : framesRight
-        let animate = SKAction.animate(with: frames, timePerFrame: 0.03, resize: false, restore: false)
-        bodyNode.run(SKAction.repeatForever(animate), withKey: "rotor")
+    /// Single method that sets both texture and facing direction on the sprite.
+    private func updateVisual() {
+        guard state != .destroyed else { return }
+        bodyNode.texture = isFiring ? texFire : texIdle
+        // Textures are drawn RIGHT-facing. Flip for left.
+        bodyNode.xScale = facing == .left ? -1 : 1
     }
 
     private func setupPhysics() {
@@ -95,12 +95,10 @@ class Helicopter: SKNode {
             }
         }
 
-        // Tick down transition cooldown
         if transitionCooldown > 0 {
             transitionCooldown -= deltaTime
         }
 
-        // Update facing based on horizontal input (wide dead zone to prevent jitter flicker)
         if dx < -0.3 {
             setFacing(.left)
         } else if dx > 0.3 {
@@ -111,12 +109,10 @@ class Helicopter: SKNode {
         var newX = position.x + dx * speed * CGFloat(deltaTime)
         var newY = position.y + dy * speed * CGFloat(deltaTime)
 
-        // Apply gravity when not thrusting up
         if dy <= 0 && !isGrounded {
             newY -= 120.0 * CGFloat(deltaTime)
         }
 
-        // Clamp to world bounds
         let minY = GameConfig.groundLevel + 20
         let maxY = GameConfig.sceneSize.height - 50
         newX = max(0, min(newX, GameConfig.worldWidth))
@@ -129,7 +125,6 @@ class Helicopter: SKNode {
     // MARK: - Directional Tilt
 
     private func updateTilt(dx: CGFloat, deltaTime: TimeInterval) {
-        // Target angle: moving right → negative (clockwise), left → positive (counter-clockwise)
         let targetAngle: CGFloat
         if dx > 0.3 {
             targetAngle = -GameConfig.helicopterTiltAngle
@@ -139,11 +134,9 @@ class Helicopter: SKNode {
             targetAngle = 0
         }
 
-        // Lerp toward target
         let lerpSpeed = GameConfig.helicopterTiltLerpSpeed * CGFloat(deltaTime)
         currentTiltAngle += (targetAngle - currentTiltAngle) * min(lerpSpeed, 1.0)
 
-        // Snap to zero when very close to avoid micro-jitter
         if abs(currentTiltAngle) < 0.001 && targetAngle == 0 {
             currentTiltAngle = 0
         }
@@ -158,9 +151,16 @@ class Helicopter: SKNode {
         guard direction == .left || direction == .right else { return }
 
         facing = direction
-        startRotorAnimation()
-        bodyNode.size = spriteSize
+        updateVisual()
         transitionCooldown = 0.2
+    }
+
+    // MARK: - Firing visuals
+
+    func setFiring(_ active: Bool) {
+        guard active != isFiring, state != .destroyed else { return }
+        isFiring = active
+        updateVisual()
     }
 
     // MARK: - Combat
@@ -196,12 +196,9 @@ class Helicopter: SKNode {
 
         let xDrift: CGFloat
         switch facing {
-        case .left:
-            xDrift = -0.25
-        case .right:
-            xDrift = 0.25
-        case .forward:
-            xDrift = 0
+        case .left:  xDrift = -0.25
+        case .right: xDrift = 0.25
+        case .forward: xDrift = 0
         }
 
         let bomb = Bullet(
@@ -220,14 +217,12 @@ class Helicopter: SKNode {
         health -= 1
         isInvulnerable = true
 
-        // Flash red
         let flashRed = SKAction.sequence([
             SKAction.colorize(with: .red, colorBlendFactor: 0.8, duration: 0.05),
             SKAction.colorize(withColorBlendFactor: 0.0, duration: 0.05)
         ])
         bodyNode.run(SKAction.repeat(flashRed, count: 5))
 
-        // Brief invulnerability
         run(SKAction.sequence([
             SKAction.wait(forDuration: 1.5),
             SKAction.run { [weak self] in self?.isInvulnerable = false }
@@ -251,20 +246,45 @@ class Helicopter: SKNode {
 
     private func destroy() {
         state = .destroyed
+        isFiring = false
         physicsBody?.categoryBitMask = PhysicsCategory.none
         physicsBody?.contactTestBitMask = PhysicsCategory.none
 
-        // Explosion effect
+        let crashSize = CGSize(width: spriteSize.width * 1.3, height: spriteSize.height * 1.6)
+
+        let showDamage0 = SKAction.run { [weak self] in
+            guard let self else { return }
+            self.bodyNode.texture = self.texDamaged[0]
+            self.bodyNode.size = crashSize
+            self.bodyNode.xScale = 1
+        }
+        let showDamage1 = SKAction.run { [weak self] in
+            guard let self else { return }
+            self.bodyNode.texture = self.texDamaged[1]
+        }
+        let showDamage2 = SKAction.run { [weak self] in
+            guard let self else { return }
+            self.bodyNode.texture = self.texDamaged[2]
+        }
+
         let flash = SKSpriteNode(color: .orange, size: CGSize(width: 120, height: 120))
-        flash.zPosition = 10
+        flash.zPosition = -1
         addChild(flash)
 
-        let expand = SKAction.scale(to: 2.0, duration: 0.3)
-        let fadeOut = SKAction.fadeOut(withDuration: 0.5)
-        flash.run(SKAction.sequence([expand, fadeOut, SKAction.removeFromParent()]))
+        flash.run(SKAction.sequence([
+            SKAction.scale(to: 2.0, duration: 0.3),
+            SKAction.fadeOut(withDuration: 0.5),
+            SKAction.removeFromParent()
+        ]))
 
+        bodyNode.zRotation = 0
         bodyNode.run(SKAction.sequence([
-            SKAction.colorize(with: .orange, colorBlendFactor: 1.0, duration: 0.1),
+            showDamage0,
+            SKAction.wait(forDuration: 0.4),
+            showDamage1,
+            SKAction.wait(forDuration: 0.5),
+            showDamage2,
+            SKAction.wait(forDuration: 0.6),
             SKAction.fadeOut(withDuration: 0.8)
         ]))
     }
@@ -304,6 +324,7 @@ class Helicopter: SKNode {
         state = .flying
         facing = .right
         isInvulnerable = false
+        isFiring = false
         transitionCooldown = 0
         alpha = 1.0
 
@@ -313,7 +334,7 @@ class Helicopter: SKNode {
         bodyNode.size = spriteSize
         bodyNode.removeAllActions()
         currentTiltAngle = 0
-        startRotorAnimation()
+        updateVisual()
 
         removeAction(forKey: "invulnerability")
         setupPhysics()

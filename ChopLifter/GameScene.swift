@@ -1088,10 +1088,12 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
 
     func inputFire() {
         isFiring = true
+        helicopter.setFiring(true)
     }
 
     func inputStopFire() {
         isFiring = false
+        helicopter.setFiring(false)
     }
 
     func inputFacingChanged(_ direction: FacingDirection) {
@@ -1122,6 +1124,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
 
     func keyboardSetFire(_ active: Bool) {
         isFiring = active
+        helicopter.setFiring(active)
     }
 
     func keyboardFaceLeft() {
@@ -1147,6 +1150,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
             switch press.type {
             case .select:
                 isFiring = true
+                helicopter.setFiring(true)
             case .playPause:
                 cycleFacing()
             case .upArrow:
@@ -1174,6 +1178,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
             switch press.type {
             case .select:
                 isFiring = false
+                helicopter.setFiring(false)
             case .upArrow:
                 if moveInputY > 0 { moveInputY = 0 }
             case .downArrow:
@@ -1202,6 +1207,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         switch input {
         case " ":
             isFiring = true
+            helicopter.setFiring(true)
             return true
         case "w":
             moveInputY = 1.0
@@ -1238,6 +1244,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         switch input {
         case " ":
             isFiring = false
+            helicopter.setFiring(false)
             return true
         case "w":
             if moveInputY > 0 { moveInputY = 0 }
