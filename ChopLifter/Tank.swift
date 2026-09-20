@@ -183,13 +183,9 @@ class Tank: SKNode {
         physicsBody?.contactTestBitMask = PhysicsCategory.none
 
         // Explosion effect
-        let explosion = SKSpriteNode(color: .orange, size: CGSize(width: 70, height: 70))
+        let explosion = Effects.fireball(radius: 95, duration: 0.55)
         explosion.zPosition = 10
         addChild(explosion)
-
-        let expand = SKAction.scale(to: 2.5, duration: 0.3)
-        let fadeOut = SKAction.fadeOut(withDuration: 0.4)
-        explosion.run(SKAction.sequence([SKAction.group([expand, fadeOut]), SKAction.removeFromParent()]))
 
         // Body fades out
         run(SKAction.sequence([

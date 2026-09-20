@@ -108,6 +108,16 @@ class InputManager {
             if pressed { self?.delegate?.inputFacingChanged(.forward) }
         }
 
+        // Button B -> speed boost
+        gamepad.buttonB.pressedChangedHandler = { [weak self] _, _, pressed in
+            if pressed { self?.delegate?.inputBoost() }
+        }
+
+        // Button X -> next music track
+        gamepad.buttonX.pressedChangedHandler = { [weak self] _, _, pressed in
+            if pressed { self?.delegate?.inputNextTrack() }
+        }
+
         // Menu button -> pause
         gamepad.buttonMenu.pressedChangedHandler = { [weak self] _, _, pressed in
             if pressed { self?.delegate?.inputPause() }

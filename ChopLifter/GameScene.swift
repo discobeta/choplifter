@@ -126,6 +126,10 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         hud.updateLevel(level)
         hud.updateDangerLevel(difficultyManager.dangerLevel)
 
+        MusicManager.shared.onTrackChanged = { [weak self] track in
+            self?.hud.showNowPlaying(track.title)
+        }
+
         showLevelIntro()
     }
 
@@ -267,6 +271,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         moveInputY = keyboardInputY != 0 ? keyboardInputY : controllerY
 
         // Move helicopter
+        helicopter.update(deltaTime: deltaTime)
         if helicopter.state != .destroyed {
             helicopter.applyMovement(
                 dx: moveInputX,
@@ -299,6 +304,10 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         cameraNode.position.y = size.height / 2
         background.update(cameraX: cameraNode.position.x)
 
+        if helicopter.isBoosting {
+            spawnBoostStreaks()
+        }
+
         // Update hostages
         updateHostages(deltaTime: deltaTime)
 
@@ -329,6 +338,31 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         hud.updateRemaining(remainingHostages)
         hud.updateScore(score)
         hud.updateDangerLevel(difficultyManager.dangerLevel)
+        hud.updateBoost(fraction: helicopter.boostMeterFraction, isBoosting: helicopter.isBoosting)
+    }
+
+    // MARK: - Boost Effects
+
+    /// Wind streaks that whip past the chopper while boosting.
+    private func spawnBoostStreaks() {
+        let direction: CGFloat = helicopter.facing == .left ? 1 : -1   // streaks fly opposite to travel
+        for _ in 0..<2 {
+            let length = CGFloat.random(in: 60...160)
+            let streak = SKSpriteNode(color: UIColor(white: 1.0, alpha: 0.55), size: CGSize(width: length, height: 2))
+            streak.position = CGPoint(
+                x: helicopter.position.x - direction * CGFloat.random(in: 60...220),
+                y: helicopter.position.y + CGFloat.random(in: -70...70)
+            )
+            streak.zPosition = helicopter.zPosition - 0.5
+            worldNode.addChild(streak)
+            streak.run(SKAction.sequence([
+                SKAction.group([
+                    SKAction.moveBy(x: direction * 700, y: 0, duration: 0.35),
+                    SKAction.fadeOut(withDuration: 0.35)
+                ]),
+                SKAction.removeFromParent()
+            ]))
+        }
     }
 
     // MARK: - Hostage Management
@@ -1162,6 +1196,15 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         isPaused = !isPaused
     }
 
+    func inputBoost() {
+        guard !gameOver else { return }
+        helicopter.tryBoost()
+    }
+
+    func inputNextTrack() {
+        MusicManager.shared.skipToNextTrack()
+    }
+
     private func dropPlayerBomb() {
         guard helicopter.state != .destroyed else { return }
 
@@ -1260,12 +1303,23 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
     }
 
     private func handleKeyboardPressBegan(_ press: UIPress) -> Bool {
+        if let code = press.key?.keyCode, code == .keyboardLeftShift || code == .keyboardRightShift {
+            inputBoost()
+            return true
+        }
+
         guard let input = press.key?.charactersIgnoringModifiers.lowercased() else { return false }
 
         switch input {
         case " ":
             isFiring = true
             helicopter.setFiring(true)
+            return true
+        case "b":
+            inputBoost()
+            return true
+        case "n":
+            inputNextTrack()
             return true
         case "w":
             moveInputY = 1.0

@@ -12,6 +12,7 @@ class MenuScene: SKScene {
 
     private var chopper: SKSpriteNode!
     private var chopperShadow: SKShapeNode!
+    private let nowPlayingLabel = SKLabelNode(fontNamed: "Courier-Bold")
 
     private let theme = LevelTheme.all[1]   // Burning Dusk
     private let gold = UIColor(red: 1.0, green: 0.80, blue: 0.30, alpha: 1.0)
@@ -37,6 +38,7 @@ class MenuScene: SKScene {
         setupChopper()
         setupPressToStart()
         setupControlsPanel()
+        setupNowPlaying()
     }
 
     override func update(_ currentTime: TimeInterval) {
@@ -273,6 +275,10 @@ class MenuScene: SKScene {
         chopper.position = CGPoint(x: -250, y: flightY)
         addChild(chopper)
 
+        let rotor = RotorNode(scale: 330.0 / 180.0)
+        rotor.revolutionsPerSecond = GameConfig.rotorSpeedFlying
+        chopper.addChild(rotor)
+
         let tilt: CGFloat = 0.13
         let crossTime = 9.0
 
@@ -295,8 +301,14 @@ class MenuScene: SKScene {
             bobSequence(count: 3)
         ])
 
-        let faceRight = SKAction.run { [weak self] in self?.chopper.xScale = 1 }
-        let faceLeft = SKAction.run { [weak self] in self?.chopper.xScale = -1 }
+        let faceRight = SKAction.run { [weak self] in
+            self?.chopper.xScale = 1
+            rotor.facingLeft = false
+        }
+        let faceLeft = SKAction.run { [weak self] in
+            self?.chopper.xScale = -1
+            rotor.facingLeft = true
+        }
         let noseDownRight = SKAction.rotate(toAngle: -tilt, duration: 0.6)
         let noseDownLeft = SKAction.rotate(toAngle: tilt, duration: 0.6)
         let level = SKAction.rotate(toAngle: 0, duration: 0.5)
@@ -354,16 +366,16 @@ class MenuScene: SKScene {
         panel.alpha = 0
         addChild(panel)
 
-        let backing = SKShapeNode(rectOf: CGSize(width: 1180, height: 126), cornerRadius: 14)
+        let backing = SKShapeNode(rectOf: CGSize(width: 1560, height: 126), cornerRadius: 14)
         backing.fillColor = UIColor(white: 0, alpha: 0.38)
         backing.strokeColor = UIColor(white: 1, alpha: 0.12)
         backing.lineWidth = 1
         panel.addChild(backing)
 
         let rows: [(String, String)] = [
-            ("CONTROLLER", "Stick Move   ·   A Fire   ·   LB / RB Aim"),
-            ("REMOTE", "Swipe Move   ·   Click Fire   ·   Play Aim   ·   Double-tap Bomb"),
-            ("KEYBOARD", "WASD / Arrows Move   ·   Space Fire   ·   Q / E Aim")
+            ("CONTROLLER", "Stick Move  ·  A Fire  ·  B Boost  ·  LB / RB Aim  ·  X Next Track"),
+            ("REMOTE", "Swipe Move  ·  Click Fire  ·  Play Aim  ·  Double-tap Bomb"),
+            ("KEYBOARD", "WASD / Arrows Move  ·  Space Fire  ·  B / Shift Boost  ·  Q / E Aim  ·  N Next Track")
         ]
 
         for (index, row) in rows.enumerated() {
@@ -371,20 +383,20 @@ class MenuScene: SKScene {
 
             let device = SKLabelNode(fontNamed: "Futura-Bold")
             device.text = row.0
-            device.fontSize = 22
+            device.fontSize = 21
             device.fontColor = gold
             device.horizontalAlignmentMode = .right
             device.verticalAlignmentMode = .center
-            device.position = CGPoint(x: -300, y: y)
+            device.position = CGPoint(x: -470, y: y)
             panel.addChild(device)
 
             let detail = SKLabelNode(fontNamed: "Courier-Bold")
             detail.text = row.1
-            detail.fontSize = 22
+            detail.fontSize = 21
             detail.fontColor = UIColor(white: 0.88, alpha: 1.0)
             detail.horizontalAlignmentMode = .left
             detail.verticalAlignmentMode = .center
-            detail.position = CGPoint(x: -270, y: y)
+            detail.position = CGPoint(x: -440, y: y)
             panel.addChild(detail)
         }
 
@@ -392,6 +404,30 @@ class MenuScene: SKScene {
             SKAction.wait(forDuration: 2.4),
             SKAction.fadeAlpha(to: 0.95, duration: 1.0)
         ]))
+    }
+
+    // MARK: - Now Playing
+
+    private func setupNowPlaying() {
+        nowPlayingLabel.fontSize = 22
+        nowPlayingLabel.fontColor = UIColor(red: 1.0, green: 0.94, blue: 0.82, alpha: 0.85)
+        nowPlayingLabel.horizontalAlignmentMode = .right
+        nowPlayingLabel.verticalAlignmentMode = .center
+        nowPlayingLabel.position = CGPoint(x: size.width - 40, y: size.height - 40)
+        nowPlayingLabel.zPosition = 10
+        addChild(nowPlayingLabel)
+
+        updateNowPlaying(MusicManager.shared.currentTrack)
+        MusicManager.shared.onTrackChanged = { [weak self] track in
+            self?.updateNowPlaying(track)
+        }
+    }
+
+    private func updateNowPlaying(_ track: MusicTrack) {
+        nowPlayingLabel.text = "♪ \(track.title.uppercased())   (N / X: next track)"
+        nowPlayingLabel.removeAllActions()
+        nowPlayingLabel.alpha = 0
+        nowPlayingLabel.run(SKAction.fadeAlpha(to: 1, duration: 0.5))
     }
 
     // MARK: - Input Handling
@@ -403,6 +439,10 @@ class MenuScene: SKScene {
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         for press in presses {
+            if press.key?.charactersIgnoringModifiers.lowercased() == "n" {
+                MusicManager.shared.skipToNextTrack()
+                return
+            }
             if isStartKeyPress(press) {
                 startGame()
                 return

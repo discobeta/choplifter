@@ -130,16 +130,9 @@ class Jet: SKNode {
         physicsBody?.contactTestBitMask = PhysicsCategory.none
         flySpeed = 0
 
-        let flash = SKSpriteNode(color: .orange, size: CGSize(width: 44, height: 44))
+        let flash = Effects.fireball(radius: 40, duration: 0.3)
         flash.zPosition = 10
         addChild(flash)
-        flash.run(SKAction.sequence([
-            SKAction.group([
-                SKAction.scale(to: 1.8, duration: 0.18),
-                SKAction.fadeOut(withDuration: 0.22)
-            ]),
-            SKAction.removeFromParent()
-        ]))
 
         let crashTargetY = GameConfig.groundLevel + GameConfig.jetSize.height / 2
         let fallDistance = max(position.y - crashTargetY, 0)
@@ -172,13 +165,9 @@ class Jet: SKNode {
         flySpeed = 0
 
         // Explosion effect
-        let explosion = SKSpriteNode(color: .orange, size: CGSize(width: 50, height: 50))
+        let explosion = Effects.fireball(radius: 55, duration: 0.4)
         explosion.zPosition = 10
         addChild(explosion)
-
-        let expand = SKAction.scale(to: 2.0, duration: 0.2)
-        let fadeExplosion = SKAction.fadeOut(withDuration: 0.3)
-        explosion.run(SKAction.sequence([SKAction.group([expand, fadeExplosion]), SKAction.removeFromParent()]))
 
         // Body fades and falls
         let fall = SKAction.moveBy(x: 0, y: -200, duration: 0.8)
@@ -209,17 +198,9 @@ class Jet: SKNode {
     private func crashImpact() {
         isDestroyed = true
 
-        let explosion = SKSpriteNode(color: .orange, size: CGSize(width: 65, height: 65))
+        let explosion = Effects.fireball(radius: 85, duration: 0.5)
         explosion.zPosition = 10
-        explosion.position = .zero
         addChild(explosion)
-        explosion.run(SKAction.sequence([
-            SKAction.group([
-                SKAction.scale(to: 2.4, duration: 0.25),
-                SKAction.fadeOut(withDuration: 0.3)
-            ]),
-            SKAction.removeFromParent()
-        ]))
 
         bodyNode.run(SKAction.colorize(with: .black, colorBlendFactor: 0.7, duration: 0.1))
         run(SKAction.fadeOut(withDuration: 0.35))

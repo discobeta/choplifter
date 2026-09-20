@@ -44,6 +44,17 @@ struct GameConfig {
     static let helicopterTiltAngle: CGFloat = 12.0 * .pi / 180.0  // ~12 degrees
     static let helicopterTiltLerpSpeed: CGFloat = 10.0             // radians/sec interpolation rate
 
+    // Helicopter boost
+    static let boostSpeedMultiplier: CGFloat = 1.9
+    static let boostDuration: TimeInterval = 1.6
+    static let boostCooldown: TimeInterval = 5.0
+    static let boostTiltMultiplier: CGFloat = 1.5
+
+    // Rotor animation (main rotor revolutions per second)
+    static let rotorSpeedFlying: CGFloat = 4.0
+    static let rotorSpeedGrounded: CGFloat = 1.6
+    static let rotorSpeedBoosting: CGFloat = 6.5
+
     // Hostages
     static let hostagesPerBarracks = 16
     static let totalBarracks = 4
@@ -145,4 +156,6 @@ protocol InputDelegate: AnyObject {
     func inputStopFire()
     func inputFacingChanged(_ direction: FacingDirection)
     func inputPause()
+    func inputBoost()
+    func inputNextTrack()
 }

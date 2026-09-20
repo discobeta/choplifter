@@ -27,6 +27,15 @@ class HUDNode: SKNode {
     private let rescuedLabel = SKLabelNode()
     private let rescuedShadow = SKLabelNode()
 
+    private let boostLabel = SKLabelNode()
+    private let boostShadow = SKLabelNode()
+
+    private let nowPlayingLabel = SKLabelNode()
+    private let nowPlayingShadow = SKLabelNode()
+    private let boostBarFrame = SKShapeNode()
+    private let boostBarFill = SKShapeNode()
+    private static let boostBarSize = CGSize(width: 180, height: 12)
+
     // MARK: - State
 
     private var currentRescued: Int = 0
@@ -68,6 +77,17 @@ class HUDNode: SKNode {
 
         configureHealthBar(position: CGPoint(x: 0, y: topY - 34))
 
+        // Under lives: boost meter
+        configureLabelPair(
+            label: boostLabel, shadow: boostShadow,
+            text: "BOOST",
+            position: CGPoint(x: -halfWidth + 40, y: topY - 40),
+            alignment: .left
+        )
+        boostLabel.fontSize = 22
+        boostShadow.fontSize = 22
+        configureBoostBar(position: CGPoint(x: -halfWidth + 40 + HUDNode.boostBarSize.width / 2, y: topY - 62))
+
         // Top-center: Score
         configureLabelPair(
             label: scoreLabel, shadow: scoreShadow,
@@ -75,6 +95,19 @@ class HUDNode: SKNode {
             position: CGPoint(x: 0, y: topY - 72),
             alignment: .center
         )
+
+        // Under score: now-playing toast (hidden until a track changes)
+        configureLabelPair(
+            label: nowPlayingLabel, shadow: nowPlayingShadow,
+            text: "",
+            position: CGPoint(x: 0, y: topY - 106),
+            alignment: .center
+        )
+        nowPlayingLabel.fontSize = 20
+        nowPlayingShadow.fontSize = 20
+        nowPlayingLabel.fontColor = UIColor(red: 0.85, green: 0.95, blue: 1.0, alpha: 1.0)
+        nowPlayingLabel.alpha = 0
+        nowPlayingShadow.alpha = 0
 
         // Top-right: Danger Level
         configureLabelPair(
@@ -204,7 +237,70 @@ class HUDNode: SKNode {
         messageShadow.run(sequence)
     }
 
+    /// Brief toast naming the track that just started.
+    func showNowPlaying(_ title: String) {
+        let text = "♪ NOW PLAYING: \(title.uppercased())"
+        nowPlayingLabel.text = text
+        nowPlayingShadow.text = text
+
+        let sequence = SKAction.sequence([
+            SKAction.fadeIn(withDuration: 0.3),
+            SKAction.wait(forDuration: 3.5),
+            SKAction.fadeOut(withDuration: 0.8)
+        ])
+        for node in [nowPlayingLabel, nowPlayingShadow] {
+            node.removeAllActions()
+            node.run(sequence)
+        }
+    }
+
+    /// Boost meter: draining orange while active, grey while recharging, cyan when ready.
+    func updateBoost(fraction: CGFloat, isBoosting: Bool) {
+        let ratio = max(0, min(fraction, 1))
+        let fullWidth = HUDNode.boostBarSize.width
+        let fillWidth = fullWidth * ratio
+        boostBarFill.path = CGPath(
+            rect: CGRect(x: -fillWidth / 2, y: -HUDNode.boostBarSize.height / 2, width: fillWidth, height: HUDNode.boostBarSize.height),
+            transform: nil
+        )
+        boostBarFill.position = CGPoint(x: boostBarFrame.position.x - fullWidth / 2 + fillWidth / 2, y: boostBarFrame.position.y)
+
+        let ready = !isBoosting && ratio >= 1
+        let text = isBoosting ? "BOOST!" : (ready ? "BOOST READY" : "BOOST")
+        boostLabel.text = text
+        boostShadow.text = text
+        if isBoosting {
+            boostBarFill.fillColor = UIColor(red: 1.0, green: 0.55, blue: 0.15, alpha: 1.0)
+        } else if ready {
+            boostBarFill.fillColor = UIColor(red: 0.3, green: 0.9, blue: 1.0, alpha: 1.0)
+        } else {
+            boostBarFill.fillColor = UIColor(white: 0.6, alpha: 1.0)
+        }
+        boostLabel.fontColor = ready || isBoosting ? boostBarFill.fillColor : .white
+    }
+
     // MARK: - Private Helpers
+
+    private func configureBoostBar(position: CGPoint) {
+        let frameRect = CGRect(
+            x: -HUDNode.boostBarSize.width / 2,
+            y: -HUDNode.boostBarSize.height / 2,
+            width: HUDNode.boostBarSize.width,
+            height: HUDNode.boostBarSize.height
+        )
+        boostBarFrame.path = CGPath(rect: frameRect, transform: nil)
+        boostBarFrame.fillColor = UIColor(white: 0.08, alpha: 0.8)
+        boostBarFrame.strokeColor = UIColor.white.withAlphaComponent(0.9)
+        boostBarFrame.lineWidth = 2
+        boostBarFrame.position = position
+        addChild(boostBarFrame)
+
+        boostBarFill.strokeColor = .clear
+        boostBarFill.zPosition = 1
+        addChild(boostBarFill)
+
+        updateBoost(fraction: 1, isBoosting: false)
+    }
 
     private func updateRescuedRemainingText() {
         let text = "RESCUED: \(currentRescued) / REMAINING: \(currentRemaining)"

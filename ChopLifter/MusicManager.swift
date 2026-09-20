@@ -1,34 +1,86 @@
 import AVFoundation
+import QuartzCore
 
-final class MusicManager {
+struct MusicTrack {
+    let title: String
+    let file: String
+}
+
+/// Plays the soundtrack as a looping playlist. Tracks advance automatically when one ends,
+/// and the player can skip ahead at any time (controller X, keyboard N).
+final class MusicManager: NSObject, AVAudioPlayerDelegate {
     static let shared = MusicManager()
 
-    private var backgroundPlayer: AVAudioPlayer?
+    let tracks: [MusicTrack] = [
+        MusicTrack(title: "Fortunate Son", file: "fortunate-son"),
+        MusicTrack(title: "Proud Mary (8-bit)", file: "proud-mary-8bit"),
+        MusicTrack(title: "Green River (8-bit)", file: "green-river-8bit"),
+        MusicTrack(title: "Down on the Corner (8-bit)", file: "down-on-the-corner-8bit"),
+        MusicTrack(title: "Bad Moon Rising (8-bit)", file: "bad-moon-rising-8bit"),
+        MusicTrack(title: "Carry On Wayward Son (8-bit)", file: "carry-on-wayward-son-8bit"),
+        MusicTrack(title: "The Final Countdown (8-bit)", file: "the-final-countdown-8bit")
+    ]
 
-    private init() {}
+    private(set) var currentIndex = 0
+    private var player: AVAudioPlayer?
+
+    /// Scenes hook this to show a "now playing" toast whenever the track changes.
+    var onTrackChanged: ((MusicTrack) -> Void)?
+
+    var currentTrack: MusicTrack { tracks[currentIndex] }
+
+    private override init() {
+        super.init()
+    }
 
     func startBackgroundMusic() {
-        guard backgroundPlayer == nil else {
-            if backgroundPlayer?.isPlaying == false {
-                backgroundPlayer?.play()
-            }
+        if let player {
+            if !player.isPlaying { player.play() }
             return
         }
+        play(index: currentIndex)
+    }
 
-        guard let url = Bundle.main.url(forResource: "fortunate-son", withExtension: "mp3") else {
-            assertionFailure("Missing soundtrack resource: fortunate-son.mp3")
+    private var lastSkipTime: TimeInterval = 0
+
+    func skipToNextTrack() {
+        // A single keypress can arrive via both the key-command path and the scene; debounce it.
+        let now = CACurrentMediaTime()
+        guard now - lastSkipTime > 0.3 else { return }
+        lastSkipTime = now
+        play(index: (currentIndex + 1) % tracks.count)
+    }
+
+    private func play(index: Int) {
+        guard !tracks.isEmpty else { return }
+        let track = tracks[index]
+
+        guard let url = Bundle.main.url(forResource: track.file, withExtension: "mp3") else {
+            assertionFailure("Missing soundtrack resource: \(track.file).mp3")
+            // Skip over a missing file rather than stalling the playlist.
+            if tracks.count > 1 { play(index: (index + 1) % tracks.count) }
             return
         }
 
         do {
-            let player = try AVAudioPlayer(contentsOf: url)
-            player.numberOfLoops = -1
-            player.volume = 0.7
-            player.prepareToPlay()
-            player.play()
-            backgroundPlayer = player
+            let newPlayer = try AVAudioPlayer(contentsOf: url)
+            newPlayer.delegate = self
+            newPlayer.numberOfLoops = 0
+            newPlayer.volume = 0.7
+            newPlayer.prepareToPlay()
+            player?.stop()
+            player = newPlayer
+            currentIndex = index
+            newPlayer.play()
+            onTrackChanged?(track)
         } catch {
             assertionFailure("Failed to load soundtrack: \(error)")
         }
+    }
+
+    // MARK: - AVAudioPlayerDelegate
+
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        skipToNextTrack()
     }
 }

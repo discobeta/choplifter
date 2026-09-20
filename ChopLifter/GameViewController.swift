@@ -50,6 +50,8 @@ class GameViewController: UIViewController {
             UIKeyCommand(input: "q", modifierFlags: [], action: #selector(faceLeft)),
             UIKeyCommand(input: "e", modifierFlags: [], action: #selector(faceRight)),
             UIKeyCommand(input: "f", modifierFlags: [], action: #selector(faceForward)),
+            UIKeyCommand(input: "b", modifierFlags: [], action: #selector(boost)),
+            UIKeyCommand(input: "n", modifierFlags: [], action: #selector(nextTrack)),
             UIKeyCommand(input: "p", modifierFlags: [], action: #selector(togglePause)),
             UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(menuAction))
         ]
@@ -100,6 +102,14 @@ class GameViewController: UIViewController {
 
     @objc private func faceForward() {
         (currentScene as? GameScene)?.keyboardFaceForward()
+    }
+
+    @objc private func boost() {
+        (currentScene as? GameScene)?.inputBoost()
+    }
+
+    @objc private func nextTrack() {
+        MusicManager.shared.skipToNextTrack()
     }
 
     @objc private func togglePause() {

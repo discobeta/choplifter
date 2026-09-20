@@ -18,6 +18,8 @@ class Helicopter: SKNode {
     // MARK: - Visual nodes
 
     private var bodyNode: SKSpriteNode!
+    private var rotor: RotorNode!
+    private var boostFlame: SKNode!
 
     private let spriteSize = CGSize(width: 180, height: 88)
 
@@ -32,6 +34,59 @@ class Helicopter: SKNode {
 
     /// Called once the full crash animation (fall, impact, burn-out) has played.
     var onCrashComplete: (() -> Void)?
+
+    // MARK: - Boost
+
+    private(set) var boostTimeRemaining: TimeInterval = 0
+    private(set) var boostCooldownRemaining: TimeInterval = 0
+
+    var isBoosting: Bool { boostTimeRemaining > 0 }
+    var canBoost: Bool { state == .flying && !isBoosting && boostCooldownRemaining <= 0 }
+
+    /// Fraction for the HUD meter: boost left while boosting, otherwise recharge progress (1 = ready).
+    var boostMeterFraction: CGFloat {
+        if isBoosting {
+            return CGFloat(boostTimeRemaining / GameConfig.boostDuration)
+        }
+        return CGFloat(1 - boostCooldownRemaining / GameConfig.boostCooldown)
+    }
+
+    /// Starts a boost if one is available. Returns whether it started.
+    @discardableResult
+    func tryBoost() -> Bool {
+        guard canBoost else { return false }
+        boostTimeRemaining = GameConfig.boostDuration
+        rotor.revolutionsPerSecond = GameConfig.rotorSpeedBoosting
+        boostFlame.isHidden = false
+        return true
+    }
+
+    /// Advances boost timers; call once per frame.
+    func update(deltaTime: TimeInterval) {
+        if boostTimeRemaining > 0 {
+            boostTimeRemaining -= deltaTime
+            if boostTimeRemaining <= 0 {
+                boostTimeRemaining = 0
+                boostCooldownRemaining = GameConfig.boostCooldown
+                endBoostVisuals()
+            }
+        } else if boostCooldownRemaining > 0 {
+            boostCooldownRemaining = max(0, boostCooldownRemaining - deltaTime)
+        }
+    }
+
+    private func endBoostVisuals() {
+        boostFlame.isHidden = true
+        if state != .destroyed {
+            rotor.revolutionsPerSecond = isGrounded ? GameConfig.rotorSpeedGrounded : GameConfig.rotorSpeedFlying
+        }
+    }
+
+    private func cancelBoost() {
+        boostTimeRemaining = 0
+        boostCooldownRemaining = 0
+        endBoostVisuals()
+    }
 
     private var transitionCooldown: TimeInterval = 0
     private var currentTiltAngle: CGFloat = 0
@@ -62,7 +117,49 @@ class Helicopter: SKNode {
         bodyNode = SKSpriteNode(texture: texIdle, size: spriteSize)
         bodyNode.name = "heliBody"
         addChild(bodyNode)
+
+        // Rotors ride on the body so they tilt and mirror with it.
+        rotor = RotorNode(scale: 1.0)
+        rotor.revolutionsPerSecond = GameConfig.rotorSpeedFlying
+        bodyNode.addChild(rotor)
+
+        boostFlame = buildBoostFlame()
+        boostFlame.isHidden = true
+        bodyNode.addChild(boostFlame)
+
         updateVisual()
+    }
+
+    /// Exhaust plume that streams back from the turbine outlet while boosting.
+    private func buildBoostFlame() -> SKNode {
+        let container = SKNode()
+        container.position = CGPoint(x: -22, y: 22)   // turbine exhaust, top rear of the cabin
+        container.zPosition = -0.5
+
+        func plume(length: CGFloat, thickness: CGFloat, color: UIColor) -> SKShapeNode {
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: 0, y: thickness / 2))
+            path.addQuadCurve(to: CGPoint(x: -length, y: 0), control: CGPoint(x: -length * 0.5, y: thickness * 0.9))
+            path.addQuadCurve(to: CGPoint(x: 0, y: -thickness / 2), control: CGPoint(x: -length * 0.5, y: -thickness * 0.9))
+            path.closeSubpath()
+            let node = SKShapeNode(path: path)
+            node.fillColor = color
+            node.strokeColor = .clear
+            return node
+        }
+
+        let outer = plume(length: 74, thickness: 18, color: UIColor(red: 1.0, green: 0.42, blue: 0.08, alpha: 0.85))
+        let inner = plume(length: 40, thickness: 8, color: UIColor(red: 1.0, green: 0.85, blue: 0.35, alpha: 0.95))
+        container.addChild(outer)
+        container.addChild(inner)
+
+        // Flicker: rapid random length changes.
+        let flicker = SKAction.repeatForever(SKAction.sequence([
+            SKAction.run { outer.xScale = CGFloat.random(in: 0.75...1.25); inner.xScale = CGFloat.random(in: 0.7...1.2) },
+            SKAction.wait(forDuration: 0.04)
+        ]))
+        container.run(flicker)
+        return container
     }
 
     /// Single method that sets both texture and facing direction on the sprite.
@@ -71,6 +168,7 @@ class Helicopter: SKNode {
         bodyNode.texture = isFiring ? texFire : texIdle
         // Textures are drawn RIGHT-facing. Flip for left.
         bodyNode.xScale = facing == .left ? -1 : 1
+        rotor.facingLeft = facing == .left
     }
 
     private func setupPhysics() {
@@ -108,7 +206,7 @@ class Helicopter: SKNode {
             setFacing(.right)
         }
 
-        let speed = GameConfig.helicopterSpeed
+        let speed = GameConfig.helicopterSpeed * (isBoosting ? GameConfig.boostSpeedMultiplier : 1)
         var newX = position.x + dx * speed * CGFloat(deltaTime)
         var newY = position.y + dy * speed * CGFloat(deltaTime)
 
@@ -128,11 +226,12 @@ class Helicopter: SKNode {
     // MARK: - Directional Tilt
 
     private func updateTilt(dx: CGFloat, deltaTime: TimeInterval) {
+        let tilt = GameConfig.helicopterTiltAngle * (isBoosting ? GameConfig.boostTiltMultiplier : 1)
         let targetAngle: CGFloat
         if dx > 0.3 {
-            targetAngle = -GameConfig.helicopterTiltAngle
+            targetAngle = -tilt
         } else if dx < -0.3 {
-            targetAngle = GameConfig.helicopterTiltAngle
+            targetAngle = tilt
         } else {
             targetAngle = 0
         }
@@ -250,6 +349,8 @@ class Helicopter: SKNode {
     private func destroy() {
         state = .destroyed
         isFiring = false
+        cancelBoost()
+        rotor.revolutionsPerSecond = GameConfig.rotorSpeedGrounded   // winding down as it falls
         physicsBody?.categoryBitMask = PhysicsCategory.none
         physicsBody?.contactTestBitMask = PhysicsCategory.none
 
@@ -305,6 +406,10 @@ class Helicopter: SKNode {
         bodyNode.zRotation = 0
         bodyNode.xScale = 1
 
+        // The wreck textures carry their own broken blades.
+        rotor.revolutionsPerSecond = 0
+        rotor.isHidden = true
+
         let showDamage0 = SKAction.run { [weak self] in
             guard let self else { return }
             self.bodyNode.texture = self.texDamaged[0]
@@ -319,15 +424,10 @@ class Helicopter: SKNode {
             self.bodyNode.texture = self.texDamaged[2]
         }
 
-        // Explosion flash on impact
-        let flash = SKSpriteNode(color: .orange, size: CGSize(width: 120, height: 120))
-        flash.zPosition = -1
-        addChild(flash)
-        flash.run(SKAction.sequence([
-            SKAction.scale(to: 2.5, duration: 0.3),
-            SKAction.fadeOut(withDuration: 0.5),
-            SKAction.removeFromParent()
-        ]))
+        // Fireball on impact
+        let fireball = Effects.fireball(radius: 150, duration: 0.7)
+        fireball.zPosition = 2
+        addChild(fireball)
 
         // Screen shake effect via the parent
         if let world = parent {
@@ -360,10 +460,17 @@ class Helicopter: SKNode {
         state = .grounded
         currentTiltAngle = 0
         bodyNode.zRotation = 0
+        if isBoosting {
+            boostTimeRemaining = 0
+            boostCooldownRemaining = GameConfig.boostCooldown
+            endBoostVisuals()
+        }
+        rotor.revolutionsPerSecond = GameConfig.rotorSpeedGrounded
     }
 
     func takeOff() {
         state = .flying
+        rotor.revolutionsPerSecond = GameConfig.rotorSpeedFlying
     }
 
     // MARK: - Passengers
@@ -407,6 +514,10 @@ class Helicopter: SKNode {
         bodyNode.zRotation = 0
         bodyNode.size = spriteSize
         currentTiltAngle = 0
+
+        cancelBoost()
+        rotor.isHidden = false
+        rotor.revolutionsPerSecond = GameConfig.rotorSpeedFlying
         updateVisual()
 
         setupPhysics()
