@@ -1,4 +1,5 @@
 import SpriteKit
+import GameController
 
 class MenuScene: SKScene {
 
@@ -29,6 +30,7 @@ class MenuScene: SKScene {
     override func didMove(to view: SKView) {
         backgroundColor = theme.skyTop
         physicsWorld.gravity = .zero
+        bindControllerTrackSkip()
 
         setupBackdrop()
         setupGround()
@@ -374,7 +376,7 @@ class MenuScene: SKScene {
 
         let rows: [(String, String)] = [
             ("CONTROLLER", "Stick Move  ·  A Fire  ·  B Boost  ·  LB / RB Aim  ·  X Next Track"),
-            ("REMOTE", "Swipe Move  ·  Click Fire  ·  Tap Play Aim  ·  Double-swipe Boost  ·  Double-tap Bomb"),
+            ("REMOTE", "Swipe Move  ·  Click Fire  ·  Play Next Track  ·  Double-swipe Boost  ·  Double-tap Bomb"),
             ("KEYBOARD", "WASD / Arrows Move  ·  Space Fire  ·  B / Shift Boost  ·  Q / E Aim  ·  N Next Track")
         ]
 
@@ -424,7 +426,7 @@ class MenuScene: SKScene {
     }
 
     private func updateNowPlaying(_ track: MusicTrack) {
-        nowPlayingLabel.text = "♪ \(track.title.uppercased())   (N / X: next track)"
+        nowPlayingLabel.text = "♪ \(track.title.uppercased())   (PLAY / N / X: next track)"
         nowPlayingLabel.removeAllActions()
         nowPlayingLabel.alpha = 0
         nowPlayingLabel.run(SKAction.fadeAlpha(to: 1, duration: 0.5))
@@ -449,13 +451,46 @@ class MenuScene: SKScene {
             }
 
             switch press.type {
-            case .select, .playPause:
+            case .playPause:
+                MusicManager.shared.skipToNextTrack()
+                return
+            case .select:
                 startGame()
                 return
             default:
                 break
             }
         }
+    }
+
+    // MARK: - Controller
+
+    /// Play/Pause on the Siri Remote and X on a gamepad skip tracks here, as they do in play.
+    /// GameScene's InputManager rebinds these buttons when a mission starts.
+    private func bindControllerTrackSkip() {
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(controllerDidConnect), name: .GCControllerDidConnect, object: nil
+        )
+        for controller in GCController.controllers() {
+            bindTrackSkip(on: controller)
+        }
+    }
+
+    @objc private func controllerDidConnect(_ notification: Notification) {
+        guard let controller = notification.object as? GCController else { return }
+        bindTrackSkip(on: controller)
+    }
+
+    private func bindTrackSkip(on controller: GCController) {
+        let skip: GCControllerButtonValueChangedHandler = { _, _, pressed in
+            if pressed { MusicManager.shared.skipToNextTrack() }
+        }
+        controller.extendedGamepad?.buttonX.pressedChangedHandler = skip
+        controller.microGamepad?.buttonX.pressedChangedHandler = skip
+    }
+
+    override func willMove(from view: SKView) {
+        NotificationCenter.default.removeObserver(self)
     }
 
     // MARK: - Scene Transition

@@ -24,7 +24,7 @@ struct GameConfig {
 
     // Levels
     /// Number of missions to complete before the campaign is won. Each uses a different backdrop.
-    static let totalLevels = 5
+    static let totalLevels = 10
     /// Extra danger applied at the start of each level beyond the first.
     static let dangerPerLevel = 2
 
@@ -78,6 +78,25 @@ struct GameConfig {
     static let tankTurretSize = CGSize(width: 30, height: 12)
     static let tankHealth = 2
     static let tankFireInterval: TimeInterval = 2.5
+    static let tankShellSize = CGSize(width: 20, height: 7)
+    /// Downward acceleration on tank shells (points/s^2). Gentle, so rounds lob in a shallow arc.
+    static let tankShellGravity: CGFloat = 140
+
+    // Sea levels (carrier, islands, gunboats)
+    static let carrierDeckWidth: CGFloat = 560
+    static let carrierLandingWidth: CGFloat = 480
+    /// Flat, landable top of each island; the slopes into the water extend beyond this.
+    static let islandWidth: CGFloat = 700
+    static let boatSpeed: CGFloat = 90
+    static let boatHealth = 2
+    /// Warships: slow, tough, and fire from two turrets in turn.
+    static let warshipSpeed: CGFloat = 45
+    static let warshipHealth = 6
+    static let warshipFireInterval: TimeInterval = 1.3
+    /// Cap on warships afloat at once; further spawns fall back to gunboats.
+    static let maxActiveWarships = 3
+    /// Height above the water at which the low-altitude warning starts flashing.
+    static let waterWarningHeight: CGFloat = 110
 
     // Jets
     static let jetSpeed: CGFloat = 450
@@ -147,6 +166,8 @@ enum BulletOwner {
 
 enum ProjectileKind {
     case bullet, bomb
+    /// Tank round: arcs under its own gravity and carries a stylized shell visual.
+    case shell
 }
 
 // MARK: - Input Delegate

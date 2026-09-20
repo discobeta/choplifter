@@ -18,7 +18,8 @@ final class MusicManager: NSObject, AVAudioPlayerDelegate {
         MusicTrack(title: "Down on the Corner (8-bit)", file: "down-on-the-corner-8bit"),
         MusicTrack(title: "Bad Moon Rising (8-bit)", file: "bad-moon-rising-8bit"),
         MusicTrack(title: "Carry On Wayward Son (8-bit)", file: "carry-on-wayward-son-8bit"),
-        MusicTrack(title: "The Final Countdown (8-bit)", file: "the-final-countdown-8bit")
+        MusicTrack(title: "The Final Countdown (8-bit)", file: "the-final-countdown-8bit"),
+        MusicTrack(title: "Eye of the Tiger (8-bit)", file: "eye-of-the-tiger-8bit")
     ]
 
     private(set) var currentIndex = 0

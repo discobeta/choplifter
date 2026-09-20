@@ -23,6 +23,14 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
     /// 1-based level number. Each level is a full mission with its own backdrop.
     var level = 1
     var theme: LevelTheme { LevelTheme.theme(for: level) }
+    var isSeaLevel: Bool { theme.terrain == .sea }
+
+    // MARK: - Sea Level
+
+    var islands: [Island] = []
+    /// Horizontal spans the chopper can land on (carrier deck and island tops). Empty on land levels.
+    var landSurfaces: [ClosedRange<CGFloat>] = []
+    var lastWaterWarningTime: TimeInterval = 0
 
     /// Hostage totals accumulated over previous levels, for the final tally.
     var carriedRescued = 0
@@ -95,7 +103,11 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         cameraNode.position = CGPoint(x: size.width / 2, y: size.height / 2)
 
         // Build world
-        buildGround()
+        if isSeaLevel {
+            buildSea()
+        } else {
+            buildGround()
+        }
         buildBackground()
         buildBase()
         buildBarracks()
@@ -107,6 +119,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
             self?.respawnHelicopter()
         }
         worldNode.addChild(helicopter)
+
 
         // HUD (child of camera so it stays on screen)
         hud = HUDNode(sceneSize: size)
@@ -163,7 +176,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         card.addChild(nameLabel)
 
         let objective = SKLabelNode(fontNamed: "Courier-Bold")
-        objective.text = "RESCUE THE HOSTAGES"
+        objective.text = isSeaLevel ? "RESCUE THE HOSTAGES FROM THE ISLANDS" : "RESCUE THE HOSTAGES"
         objective.fontSize = 28
         objective.fontColor = UIColor(white: 0.85, alpha: 1.0)
         objective.verticalAlignmentMode = .center
@@ -280,6 +293,91 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         }
     }
 
+    // MARK: - Sea World
+
+    /// Open water spanning the world, with the carrier and the islands as the only land.
+    /// The water keeps the ground physics body so bombs still detonate and hostages stand on it
+    /// if they ever wander off; whether the chopper may land is decided by `isOverLand`.
+    private func buildSea() {
+        let water = SKSpriteNode(
+            texture: BackgroundNode.gradientTexture(
+                colors: [theme.dirt, theme.ground, theme.ground],
+                locations: [0.0, 0.7, 1.0],
+                height: 128
+            ),
+            size: CGSize(width: GameConfig.worldWidth, height: GameConfig.groundLevel)
+        )
+        water.position = CGPoint(x: GameConfig.worldWidth / 2, y: GameConfig.groundLevel / 2)
+        water.zPosition = 0
+
+        let waterBody = SKPhysicsBody(rectangleOf: water.size)
+        waterBody.isDynamic = false
+        waterBody.categoryBitMask = PhysicsCategory.ground
+        waterBody.contactTestBitMask = PhysicsCategory.none
+        waterBody.collisionBitMask = PhysicsCategory.helicopter | PhysicsCategory.hostage | PhysicsCategory.tank
+        water.physicsBody = waterBody
+        worldNode.addChild(water)
+
+        // Bright surface line.
+        let surface = SKSpriteNode(color: theme.groundDetail.withAlphaComponent(0.85),
+                                   size: CGSize(width: GameConfig.worldWidth, height: 2.5))
+        surface.position = CGPoint(x: GameConfig.worldWidth / 2, y: GameConfig.groundLevel - 1)
+        surface.zPosition = 0.62
+        worldNode.addChild(surface)
+
+        // Wave crests drifting across the surface. Drawn above island slopes so beaches look wet.
+        for i in 0..<110 {
+            let crest = SKSpriteNode(
+                color: theme.groundDetail.withAlphaComponent(CGFloat.random(in: 0.35...0.7)),
+                size: CGSize(width: CGFloat.random(in: 30...110), height: CGFloat.random(in: 1.5...2.5))
+            )
+            crest.position = CGPoint(
+                x: CGFloat(i) * (GameConfig.worldWidth / 110) + CGFloat.random(in: 0...60),
+                y: CGFloat.random(in: 14...GameConfig.groundLevel - 4)
+            )
+            crest.zPosition = 0.6
+            worldNode.addChild(crest)
+            let drift = CGFloat.random(in: 18...50)
+            let period = Double.random(in: 1.6...3.2)
+            crest.run(SKAction.repeatForever(SKAction.sequence([
+                SKAction.group([
+                    SKAction.moveBy(x: drift, y: 0, duration: period),
+                    SKAction.fadeAlpha(to: 0.25, duration: period)
+                ]),
+                SKAction.group([
+                    SKAction.moveBy(x: -drift, y: 0, duration: period),
+                    SKAction.fadeAlpha(to: 1.0, duration: period)
+                ])
+            ])))
+        }
+
+        // Islands under each hostage hut.
+        for posX in GameConfig.barracksPositions {
+            let island = Island(centerX: posX, width: GameConfig.islandWidth, seed: UInt64(posX))
+            island.zPosition = 0.55
+            worldNode.addChild(island)
+            islands.append(island)
+            landSurfaces.append(island.landRange)
+        }
+
+        // The carrier deck.
+        let halfDeck = GameConfig.carrierLandingWidth / 2
+        landSurfaces.append((GameConfig.baseX - halfDeck)...(GameConfig.baseX + halfDeck))
+        landSurfaces.sort { $0.lowerBound < $1.lowerBound }
+    }
+
+    /// Whether the chopper can set down at this x. Always true on land levels.
+    private func isOverLand(_ x: CGFloat) -> Bool {
+        guard isSeaLevel else { return true }
+        return landSurfaces.contains { $0.contains(x) }
+    }
+
+    private func warnLowOverWater(currentTime: TimeInterval) {
+        guard currentTime - lastWaterWarningTime > 0.9 else { return }
+        lastWaterWarningTime = currentTime
+        hud.showMessage("LOW OVER WATER - PULL UP!", duration: 0.8)
+    }
+
     /// Parallax sky, mountains and foliage for this level's theme. Lives on the camera so it
     /// stays on screen; `update` slides each layer by the camera's travel.
     private func buildBackground() {
@@ -293,13 +391,13 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
     }
 
     private func buildBase() {
-        base = Base()
+        base = Base(style: isSeaLevel ? .carrier : .airfield)
         worldNode.addChild(base)
     }
 
     private func buildBarracks() {
         for posX in GameConfig.barracksPositions {
-            let barracks = Barracks(positionX: posX)
+            let barracks = Barracks(positionX: posX, style: isSeaLevel ? .hut : .barracks)
             barracksArray.append(barracks)
             worldNode.addChild(barracks)
         }
@@ -329,11 +427,19 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
                 deltaTime: deltaTime
             )
 
-            // Landing: touch ground while not thrusting up
-            if helicopter.state == .flying &&
-               helicopter.position.y <= GameConfig.groundLevel + 25 &&
-               moveInputY <= 0 {
-                helicopter.land()
+            if helicopter.state == .flying {
+                let overWater = isSeaLevel && !isOverLand(helicopter.position.x)
+                if overWater {
+                    // Skids in the water: the chopper goes down. Warn on the way there.
+                    if helicopter.position.y <= GameConfig.groundLevel + 22 {
+                        ditchHelicopter()
+                    } else if helicopter.position.y < GameConfig.groundLevel + GameConfig.waterWarningHeight {
+                        warnLowOverWater(currentTime: currentTime)
+                    }
+                } else if helicopter.position.y <= GameConfig.groundLevel + 25 && moveInputY <= 0 {
+                    // Landing: touch ground while not thrusting up
+                    helicopter.land()
+                }
             }
         }
 
@@ -515,7 +621,11 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         let activeTanks = tanks.filter { $0.parent != nil }
         if currentTime - lastTankSpawnTime > difficultyManager.tankSpawnInterval &&
            activeTanks.count < difficultyManager.maxActiveTanks {
-            spawnTank()
+            if isSeaLevel {
+                spawnBoat()
+            } else {
+                spawnTank()
+            }
             lastTankSpawnTime = currentTime
         }
 
@@ -541,6 +651,45 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         tank.patrolMaxX = min(GameConfig.worldWidth - 100, finalX + 500)
         worldNode.addChild(tank)
         tanks.append(tank)
+    }
+
+    /// Gunboats patrol the open water between islands, never crossing a beach, and stay
+    /// outside the carrier's defense umbrella like tanks do.
+    private func spawnBoat() {
+        let minSafeX = GameConfig.baseX + GameConfig.baseDefenseRadius + 100
+        let shoreMargin: CGFloat = 150
+        var channels: [ClosedRange<CGFloat>] = []
+
+        for (near, far) in zip(landSurfaces, landSurfaces.dropFirst()) {
+            let lower = max(near.upperBound + shoreMargin, minSafeX)
+            let upper = far.lowerBound - shoreMargin
+            if upper - lower > 300 { channels.append(lower...upper) }
+        }
+        if let last = landSurfaces.last {
+            let lower = max(last.upperBound + shoreMargin, minSafeX)
+            let upper = GameConfig.worldWidth - 120
+            if upper - lower > 300 { channels.append(lower...upper) }
+        }
+
+        guard let channel = channels.randomElement() else { return }
+
+        // Heavy-ship levels field warships most of the time, up to a cap, with gunboats filling in.
+        let activeWarships = tanks.filter { $0 is Warship && $0.parent != nil }.count
+        let wantWarship = theme.heavyShips && activeWarships < GameConfig.maxActiveWarships && Int.random(in: 0..<10) < 7
+        let boat: Boat = wantWarship ? Warship(at: CGFloat.random(in: channel)) : Boat(at: CGFloat.random(in: channel))
+
+        // Keep the whole hull in open water at the ends of the patrol.
+        let inset = boat.hullLength / 2
+        if channel.upperBound - channel.lowerBound > inset * 2 + 60 {
+            boat.patrolMinX = channel.lowerBound + inset
+            boat.patrolMaxX = channel.upperBound - inset
+        } else {
+            boat.patrolMinX = channel.lowerBound
+            boat.patrolMaxX = channel.upperBound
+        }
+        boat.position.x = max(boat.patrolMinX, min(boat.position.x, boat.patrolMaxX))
+        worldNode.addChild(boat)
+        tanks.append(boat)
     }
 
     private func spawnJet() {
@@ -933,6 +1082,21 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         }
     }
 
+    /// The chopper touched the sea away from any land: it is lost along with anyone aboard.
+    private func ditchHelicopter() {
+        guard helicopter.state != .destroyed else { return }
+        lives -= 1
+        totalDead += helicopter.passengers
+        helicopter.crashIntoWater()
+
+        if lives > 0 {
+            hud.showMessage("DITCHED IN THE SEA! LIVES: \(lives)", duration: 3.0)
+        } else {
+            hud.showMessage("GAME OVER", duration: 2.0)
+            endGame(won: false)
+        }
+    }
+
     /// Puts a fresh helicopter back on the pad once the crash sequence has finished.
     private func respawnHelicopter() {
         guard !gameOver, lives > 0 else { return }
@@ -1078,9 +1242,10 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
             return
         }
 
-        // Player bomb + ground
+        // Player bomb + ground (or the sea)
         if combined == PhysicsCategory.playerBomb | PhysicsCategory.ground {
-            handlePlayerBombImpact(bomb: node(for: PhysicsCategory.playerBomb), contactPoint: contact.contactPoint)
+            handlePlayerBombImpact(bomb: node(for: PhysicsCategory.playerBomb), contactPoint: contact.contactPoint,
+                                   hitWater: !isOverLand(contact.contactPoint.x))
             return
         }
 
@@ -1174,14 +1339,21 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         totalDead += 1
     }
 
-    private func handlePlayerBombImpact(bomb: SKNode?, contactPoint: CGPoint) {
+    private func handlePlayerBombImpact(bomb: SKNode?, contactPoint: CGPoint, hitWater: Bool = false) {
         guard let bombNode = bomb as? Bullet, bombNode.parent != nil else { return }
 
         bombNode.physicsBody?.categoryBitMask = PhysicsCategory.none
         bombNode.physicsBody?.contactTestBitMask = PhysicsCategory.none
         bombNode.removeFromParent()
 
-        spawnExplosion(at: contactPoint)
+        if hitWater {
+            let splash = Effects.splash(width: 160, duration: 0.8)
+            splash.position = CGPoint(x: contactPoint.x, y: GameConfig.groundLevel)
+            splash.zPosition = 9
+            worldNode.addChild(splash)
+        } else {
+            spawnExplosion(at: contactPoint)
+        }
         applyBombBlast(at: contactPoint)
     }
 
@@ -1303,7 +1475,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
                 isFiring = true
                 helicopter.setFiring(true)
             case .playPause:
-                cycleFacing()
+                inputNextTrack()
             case .upArrow:
                 moveInputY = 1.0
             case .downArrow:
@@ -1342,14 +1514,6 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
                 break
             }
         }
-    }
-
-    private var facingCycleIndex = 0
-
-    private func cycleFacing() {
-        let directions: [FacingDirection] = [.right, .left, .forward]
-        facingCycleIndex = (facingCycleIndex + 1) % directions.count
-        helicopter.setFacing(directions[facingCycleIndex])
     }
 
     private func handleKeyboardPressBegan(_ press: UIPress) -> Bool {

@@ -13,6 +13,13 @@ struct LevelTheme {
         case trees, pines, none
     }
 
+    enum Terrain {
+        /// Solid ground everywhere: tanks, barracks, an airfield base.
+        case land
+        /// Open water with an aircraft carrier and islands; gunboats replace tanks.
+        case sea
+    }
+
     let name: String
     let skyTop: UIColor
     let skyMid: UIColor
@@ -28,8 +35,18 @@ struct LevelTheme {
     let celestialColor: UIColor
     /// Normalized position of the sun/moon in screen space (0...1).
     let celestialPosition: CGPoint
+    enum Weather {
+        case clear
+        /// Rain streaks and periodic lightning over the whole screen.
+        case storm
+    }
+
     let foliage: Foliage
     let foliageColor: UIColor
+    var terrain: Terrain = .land
+    var weather: Weather = .clear
+    /// Sea levels only: spawn turreted warships alongside the gunboats.
+    var heavyShips: Bool = false
 
     // MARK: Catalogue
 
@@ -123,13 +140,57 @@ struct LevelTheme {
             celestialPosition: CGPoint(x: 0.22, y: 0.70),
             foliage: .pines,
             foliageColor: UIColor(red: 0.18, green: 0.28, blue: 0.30, alpha: 1.0)
+        ),
+        LevelTheme(
+            name: "PACIFIC THEATER",
+            skyTop: UIColor(red: 0.10, green: 0.36, blue: 0.74, alpha: 1.0),
+            skyMid: UIColor(red: 0.40, green: 0.70, blue: 0.92, alpha: 1.0),
+            skyHorizon: UIColor(red: 0.86, green: 0.94, blue: 0.98, alpha: 1.0),
+            farMountain: UIColor(red: 0.36, green: 0.54, blue: 0.64, alpha: 1.0),   // distant islands
+            nearMountain: UIColor(red: 0.26, green: 0.46, blue: 0.52, alpha: 1.0),
+            ground: UIColor(red: 0.10, green: 0.46, blue: 0.72, alpha: 1.0),        // water surface
+            groundDetail: UIColor(red: 0.62, green: 0.86, blue: 0.96, alpha: 1.0),  // wave crests
+            dirt: UIColor(red: 0.03, green: 0.20, blue: 0.40, alpha: 1.0),          // deep water
+            cloudColor: UIColor(white: 1.0, alpha: 0.9),
+            hasStars: false,
+            celestial: .sun,
+            celestialColor: UIColor(red: 1.0, green: 0.97, blue: 0.85, alpha: 1.0),
+            celestialPosition: CGPoint(x: 0.26, y: 0.76),
+            foliage: .none,
+            foliageColor: .clear,
+            terrain: .sea
+        ),
+        LevelTheme(
+            name: "MIDNIGHT TYPHOON",
+            skyTop: UIColor(red: 0.02, green: 0.03, blue: 0.08, alpha: 1.0),
+            skyMid: UIColor(red: 0.06, green: 0.09, blue: 0.19, alpha: 1.0),
+            skyHorizon: UIColor(red: 0.15, green: 0.19, blue: 0.32, alpha: 1.0),
+            farMountain: UIColor(red: 0.08, green: 0.12, blue: 0.21, alpha: 1.0),   // distant islands
+            nearMountain: UIColor(red: 0.05, green: 0.08, blue: 0.15, alpha: 1.0),
+            ground: UIColor(red: 0.05, green: 0.15, blue: 0.30, alpha: 1.0),        // water surface
+            groundDetail: UIColor(red: 0.48, green: 0.62, blue: 0.80, alpha: 1.0),  // wave crests
+            dirt: UIColor(red: 0.01, green: 0.05, blue: 0.12, alpha: 1.0),          // deep water
+            cloudColor: UIColor(red: 0.26, green: 0.29, blue: 0.38, alpha: 0.9),
+            hasStars: true,
+            celestial: .moon,
+            celestialColor: UIColor(red: 0.80, green: 0.84, blue: 0.95, alpha: 1.0),
+            celestialPosition: CGPoint(x: 0.78, y: 0.80),
+            foliage: .none,
+            foliageColor: .clear,
+            terrain: .sea,
+            weather: .storm,
+            heavyShips: true
         )
     ]
 
-    /// Theme used for a given 1-based level. Cycles when levels exceed the catalogue.
+    /// Catalogue indices in the order levels are played: four land missions, the first sea
+    /// mission, four more land missions, then the storm-swept finale against the fleet.
+    static let levelOrder: [Int] = [0, 1, 2, 3, 5, 4, 1, 2, 3, 6]
+
+    /// Theme used for a given 1-based level. Cycles when levels exceed the order list.
     static func theme(for level: Int) -> LevelTheme {
-        let index = max(0, level - 1) % all.count
-        return all[index]
+        let slot = max(0, level - 1) % levelOrder.count
+        return all[levelOrder[slot]]
     }
 }
 
@@ -179,16 +240,34 @@ class BackgroundNode: SKNode {
         if theme.hasStars { buildStars(rng: &rng) }
         buildCelestial()
         buildClouds(rng: &rng)
-        buildMountainRange(
-            factor: 0.12, zPosition: -80, color: theme.farMountain,
-            minHeight: 220, maxHeight: 500, segment: 160...320, style: .peaks, rng: &rng
-        )
-        buildMountainRange(
-            factor: 0.28, zPosition: -70, color: theme.nearMountain,
-            minHeight: 70, maxHeight: 230, segment: 180...340, style: .hills, rng: &rng
-        )
-        buildFoliage(factor: 0.45, zPosition: -60, rng: &rng)
+        switch theme.terrain {
+        case .land:
+            buildMountainRange(
+                factor: 0.12, zPosition: -80, color: theme.farMountain,
+                minHeight: 220, maxHeight: 500, segment: 160...320, style: .peaks, rng: &rng
+            )
+            buildMountainRange(
+                factor: 0.28, zPosition: -70, color: theme.nearMountain,
+                minHeight: 70, maxHeight: 230, segment: 180...340, style: .hills, rng: &rng
+            )
+            buildFoliage(factor: 0.45, zPosition: -60, rng: &rng)
+        case .sea:
+            // Low islands strung along the horizon. Heights dip below the waterline so the
+            // ridge breaks into separate landmasses; the world's water hides the gaps.
+            buildMountainRange(
+                factor: 0.12, zPosition: -80, color: theme.farMountain,
+                minHeight: -40, maxHeight: 90, segment: 260...640, style: .hills, rng: &rng
+            )
+            buildMountainRange(
+                factor: 0.22, zPosition: -70, color: theme.nearMountain,
+                minHeight: -50, maxHeight: 45, segment: 400...900, style: .hills, rng: &rng
+            )
+        }
         buildHorizonHaze()
+        if theme.weather == .storm {
+            buildRain(rng: &rng)
+            startLightning()
+        }
 
         update(cameraX: sceneSize.width / 2)
     }
@@ -474,6 +553,127 @@ class BackgroundNode: SKNode {
         shapes.fillColor = theme.foliageColor
         shapes.strokeColor = .clear
         layer.addChild(shapes)
+    }
+
+    // MARK: Storm
+
+    /// Screen-fixed sheets of slanted rain, each streak looping from the top of the screen.
+    private func buildRain(rng: inout SeededGenerator) {
+        let layer = SKNode()
+        layer.zPosition = -52
+        layer.position = CGPoint(x: -sceneSize.width / 2, y: -sceneSize.height / 2)
+        addChild(layer)
+
+        for _ in 0..<140 {
+            let streak = SKSpriteNode(
+                color: UIColor(red: 0.75, green: 0.82, blue: 0.95, alpha: CGFloat.random(in: 0.18...0.4, using: &rng)),
+                size: CGSize(width: 1.5, height: CGFloat.random(in: 14...30, using: &rng))
+            )
+            streak.zRotation = 0.22
+            let startX = CGFloat.random(in: 0...sceneSize.width + 300, using: &rng)
+            let startY = CGFloat.random(in: 0...sceneSize.height + 60, using: &rng)
+            streak.position = CGPoint(x: startX, y: startY)
+            layer.addChild(streak)
+
+            let fallTime = Double.random(in: 0.55...0.85, using: &rng)
+            let fall = SKAction.moveBy(x: -260, y: -(sceneSize.height + 80), duration: fallTime)
+            let reset = SKAction.moveBy(x: 260, y: sceneSize.height + 80, duration: 0)
+            // Stagger by starting part-way down so the sheet is even from the first frame.
+            let firstLeg = SKAction.moveBy(
+                x: -260 * (startY / (sceneSize.height + 80)),
+                y: -startY - 20,
+                duration: fallTime * Double(startY / (sceneSize.height + 80))
+            )
+            let firstReset = SKAction.moveTo(y: sceneSize.height + 60, duration: 0)
+            streak.run(SKAction.sequence([
+                firstLeg, firstReset,
+                SKAction.repeatForever(SKAction.sequence([fall, reset]))
+            ]))
+        }
+    }
+
+    /// Random lightning: a whole-screen flash plus a forked bolt from the cloud base to the
+    /// horizon, repeating at irregular intervals for as long as the backdrop exists.
+    private func startLightning() {
+        let flash = SKSpriteNode(color: UIColor(red: 0.92, green: 0.95, blue: 1.0, alpha: 1.0), size: sceneSize)
+        flash.zPosition = 500          // over the world, under the HUD
+        flash.alpha = 0
+        flash.blendMode = .add
+        addChild(flash)
+
+        let cycle = SKAction.sequence([
+            SKAction.wait(forDuration: 4.0, withRange: 6.0),
+            SKAction.run { [weak self, weak flash] in
+                guard let self, let flash else { return }
+                self.strikeLightning(flash: flash)
+            }
+        ])
+        run(SKAction.repeatForever(cycle), withKey: "lightning")
+    }
+
+    private func strikeLightning(flash: SKSpriteNode) {
+        // Flicker: two or three pulses of decreasing strength.
+        let pulses = Int.random(in: 2...3)
+        var flicker: [SKAction] = []
+        for i in 0..<pulses {
+            let strength = 0.42 / CGFloat(i + 1)
+            flicker.append(SKAction.fadeAlpha(to: strength, duration: 0.03))
+            flicker.append(SKAction.fadeAlpha(to: 0.0, duration: 0.09))
+            flicker.append(SKAction.wait(forDuration: Double.random(in: 0.04...0.1)))
+        }
+        flash.run(SKAction.sequence(flicker))
+
+        // Bolt: jagged main channel with a couple of side forks, drawn in screen space.
+        let bolt = SKNode()
+        bolt.zPosition = -82           // in front of the clouds, behind the distant islands
+        bolt.position = CGPoint(x: -sceneSize.width / 2, y: -sceneSize.height / 2)
+        addChild(bolt)
+
+        let startX = CGFloat.random(in: sceneSize.width * 0.1...sceneSize.width * 0.9)
+        let topY = sceneSize.height * CGFloat.random(in: 0.72...0.92)
+        let bottomY = GameConfig.groundLevel + CGFloat.random(in: 0...80)
+
+        func channel(from start: CGPoint, to endY: CGFloat, drift: CGFloat, segments: Int) -> CGMutablePath {
+            let path = CGMutablePath()
+            path.move(to: start)
+            var point = start
+            let step = (start.y - endY) / CGFloat(segments)
+            for _ in 0..<segments {
+                point = CGPoint(
+                    x: point.x + CGFloat.random(in: -drift...drift),
+                    y: point.y - step * CGFloat.random(in: 0.6...1.4)
+                )
+                path.addLine(to: point)
+            }
+            return path
+        }
+
+        let mainPath = channel(from: CGPoint(x: startX, y: topY), to: bottomY, drift: 46, segments: 14)
+        let main = SKShapeNode(path: mainPath)
+        main.strokeColor = UIColor(red: 0.85, green: 0.9, blue: 1.0, alpha: 1.0)
+        main.lineWidth = 3
+        main.glowWidth = 8
+        main.lineJoin = .round
+        bolt.addChild(main)
+
+        for _ in 0..<Int.random(in: 1...3) {
+            let t = CGFloat.random(in: 0.2...0.7)
+            let origin = CGPoint(x: startX + CGFloat.random(in: -60...60), y: topY - (topY - bottomY) * t)
+            let forkPath = channel(from: origin, to: origin.y - CGFloat.random(in: 120...300), drift: 34, segments: 6)
+            let fork = SKShapeNode(path: forkPath)
+            fork.strokeColor = main.strokeColor.withAlphaComponent(0.8)
+            fork.lineWidth = 1.5
+            fork.glowWidth = 4
+            bolt.addChild(fork)
+        }
+
+        bolt.run(SKAction.sequence([
+            SKAction.wait(forDuration: 0.08),
+            SKAction.fadeAlpha(to: 0.3, duration: 0.05),
+            SKAction.fadeAlpha(to: 1.0, duration: 0.04),
+            SKAction.fadeOut(withDuration: 0.22),
+            SKAction.removeFromParent()
+        ]))
     }
 
     // MARK: Helpers

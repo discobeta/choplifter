@@ -129,6 +129,11 @@ class GameViewController: UIViewController {
     /// see the individual buttons. On the game-over screen it returns to the title. Only the
     /// title screen lets it through so Back still exits the app.
     private func handleMenuPress(_ press: UIPress) -> Bool {
+        // Play/Pause on the title screen skips the soundtrack, as it does in play.
+        if press.type == .playPause, currentScene is MenuScene {
+            MusicManager.shared.skipToNextTrack()
+            return true
+        }
         guard press.type == .menu else { return false }
         if currentScene is GameScene {
             return true

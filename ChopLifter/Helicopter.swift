@@ -413,6 +413,57 @@ class Helicopter: SKNode {
         run(fall, withKey: "crash")
     }
 
+    /// Ditches the chopper in the sea: a splash, then it rolls over and sinks with a stream of
+    /// bubbles. Ends with `onCrashComplete`, like a crash on land.
+    func crashIntoWater() {
+        guard state != .destroyed else { return }
+        state = .destroyed
+        isFiring = false
+        cancelBoost()
+        rotor.revolutionsPerSecond = GameConfig.rotorSpeedGrounded
+        physicsBody?.categoryBitMask = PhysicsCategory.none
+        physicsBody?.contactTestBitMask = PhysicsCategory.none
+
+        let splash = Effects.splash(width: 240, duration: 0.9)
+        splash.position = CGPoint(x: position.x, y: GameConfig.groundLevel)
+        splash.zPosition = zPosition + 1
+        parent?.addChild(splash)
+
+        let bubbles = SKAction.repeat(SKAction.sequence([
+            SKAction.run { [weak self] in
+                guard let self else { return }
+                let bubble = SKShapeNode(circleOfRadius: CGFloat.random(in: 2...5))
+                bubble.fillColor = UIColor(white: 1.0, alpha: 0.55)
+                bubble.strokeColor = .clear
+                bubble.position = CGPoint(x: self.position.x + CGFloat.random(in: -40...40),
+                                          y: self.position.y - 10)
+                bubble.zPosition = self.zPosition + 0.5
+                self.parent?.addChild(bubble)
+                bubble.run(SKAction.sequence([
+                    SKAction.group([
+                        SKAction.moveBy(x: CGFloat.random(in: -8...8), y: 40, duration: 0.7),
+                        SKAction.fadeOut(withDuration: 0.7)
+                    ]),
+                    SKAction.removeFromParent()
+                ]))
+            },
+            SKAction.wait(forDuration: 0.08)
+        ]), count: 18)
+
+        let rollDirection: CGFloat = facing == .left ? 1 : -1
+        run(SKAction.sequence([
+            SKAction.group([
+                SKAction.moveBy(x: 0, y: -75, duration: 1.7),
+                SKAction.rotate(byAngle: rollDirection * 0.5, duration: 1.7),
+                SKAction.sequence([SKAction.wait(forDuration: 0.6), SKAction.fadeOut(withDuration: 1.1)]),
+                bubbles
+            ]),
+            SKAction.run { [weak self] in
+                self?.onCrashComplete?()
+            }
+        ]), withKey: "crash")
+    }
+
     private func showCrashSequence() {
         let crashSize = CGSize(width: spriteSize.width * 1.3, height: spriteSize.height * 1.6)
 
