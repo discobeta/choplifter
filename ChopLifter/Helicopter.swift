@@ -40,6 +40,10 @@ class Helicopter: SKNode {
     private(set) var boostTimeRemaining: TimeInterval = 0
     private(set) var boostCooldownRemaining: TimeInterval = 0
 
+    /// Direction a boost surges toward, in input units (-1...1 per axis). Zero means the boost
+    /// only multiplies whatever the player is already steering.
+    private(set) var boostDirection: CGVector = .zero
+
     var isBoosting: Bool { boostTimeRemaining > 0 }
     var canBoost: Bool { state == .flying && !isBoosting && boostCooldownRemaining <= 0 }
 
@@ -52,10 +56,12 @@ class Helicopter: SKNode {
     }
 
     /// Starts a boost if one is available. Returns whether it started.
+    /// Pass a `direction` to surge that way for the whole boost, even with no steering input.
     @discardableResult
-    func tryBoost() -> Bool {
+    func tryBoost(direction: CGVector = .zero) -> Bool {
         guard canBoost else { return false }
         boostTimeRemaining = GameConfig.boostDuration
+        boostDirection = direction
         rotor.revolutionsPerSecond = GameConfig.rotorSpeedBoosting
         boostFlame.isHidden = false
         return true
@@ -76,6 +82,7 @@ class Helicopter: SKNode {
     }
 
     private func endBoostVisuals() {
+        boostDirection = .zero
         boostFlame.isHidden = true
         if state != .destroyed {
             rotor.revolutionsPerSecond = isGrounded ? GameConfig.rotorSpeedGrounded : GameConfig.rotorSpeedFlying
@@ -185,8 +192,16 @@ class Helicopter: SKNode {
 
     // MARK: - Movement
 
-    func applyMovement(dx: CGFloat, dy: CGFloat, deltaTime: TimeInterval) {
+    func applyMovement(dx inputX: CGFloat, dy inputY: CGFloat, deltaTime: TimeInterval) {
         guard state != .destroyed else { return }
+
+        // A directional boost carries the chopper that way even after the finger leaves the pad.
+        var dx = inputX
+        var dy = inputY
+        if isBoosting && (boostDirection.dx != 0 || boostDirection.dy != 0) {
+            dx = max(-1, min(1, dx + boostDirection.dx))
+            dy = max(-1, min(1, dy + boostDirection.dy))
+        }
 
         if isGrounded {
             if dy > 0 {

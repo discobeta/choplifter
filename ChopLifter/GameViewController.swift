@@ -120,8 +120,31 @@ class GameViewController: UIViewController {
         (currentScene as? GameOverScene)?.handleMenuAction()
     }
 
+    /// tvOS delivers a "Menu" UIPress for the Siri Remote's Back button, a game controller's
+    /// Menu button, AND a game controller's B button (B means "back" on tvOS). Passing it to
+    /// `super` lets the system perform its default action, which is to leave the app.
+    ///
+    /// The press alone can't tell B from Menu, so in-game it is swallowed here and does
+    /// nothing; pause and boost come from the GameController handlers in InputManager, which
+    /// see the individual buttons. On the game-over screen it returns to the title. Only the
+    /// title screen lets it through so Back still exits the app.
+    private func handleMenuPress(_ press: UIPress) -> Bool {
+        guard press.type == .menu else { return false }
+        if currentScene is GameScene {
+            return true
+        }
+        if let gameOver = currentScene as? GameOverScene {
+            gameOver.handleMenuAction()
+            return true
+        }
+        return false
+    }
+
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        super.pressesBegan(presses, with: event)
+        let unhandled = presses.filter { !handleMenuPress($0) }
+        if !unhandled.isEmpty {
+            super.pressesBegan(unhandled, with: event)
+        }
 
         for press in presses {
             guard let input = press.key?.charactersIgnoringModifiers.lowercased() else { continue }
@@ -146,7 +169,10 @@ class GameViewController: UIViewController {
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        super.pressesEnded(presses, with: event)
+        let unhandled = presses.filter { $0.type != .menu || !(currentScene is GameScene || currentScene is GameOverScene) }
+        if !unhandled.isEmpty {
+            super.pressesEnded(unhandled, with: event)
+        }
 
         guard let game = currentScene as? GameScene else { return }
         for press in presses {

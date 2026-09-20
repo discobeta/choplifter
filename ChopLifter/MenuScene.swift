@@ -374,7 +374,7 @@ class MenuScene: SKScene {
 
         let rows: [(String, String)] = [
             ("CONTROLLER", "Stick Move  ·  A Fire  ·  B Boost  ·  LB / RB Aim  ·  X Next Track"),
-            ("REMOTE", "Swipe Move  ·  Click Fire  ·  Play Aim  ·  Double-tap Bomb"),
+            ("REMOTE", "Swipe Move  ·  Click Fire  ·  Tap Play Aim  ·  Double-swipe Boost  ·  Double-tap Bomb"),
             ("KEYBOARD", "WASD / Arrows Move  ·  Space Fire  ·  B / Shift Boost  ·  Q / E Aim  ·  N Next Track")
         ]
 

@@ -15,6 +15,11 @@ class InputManager {
     /// Tracks which facing direction index the Siri Remote cycles through.
     private var facingCycleIndex: Int = 0
 
+    /// Siri Remote Play/Pause: a short press cycles facing, holding it triggers a boost.
+    private static let playPauseHoldDuration: TimeInterval = 0.35
+    private var playPauseHoldWorkItem: DispatchWorkItem?
+    private var playPauseHoldTriggeredBoost = false
+
     // MARK: - Setup
 
     func setupControllers() {
@@ -131,8 +136,10 @@ class InputManager {
     //                             Top = up, bottom = down, left/right = horizontal steering.
     //   Release pad             = no direct input; helicopter descends via gravity.
     //   Click pad (press down)  = fire weapon.
-    //   Play/Pause button       = cycle facing direction (left / right / forward).
-    //   Menu button             = pause game.
+    //   Play/Pause tap          = cycle facing direction (right / left / forward).
+    //   Play/Pause hold         = speed boost.
+    //   Double swipe            = boost toward the swiped direction (UIKit gesture in GameScene).
+    //   Menu button             = pause game (also delivered as a UIPress; see GameViewController).
 
     private func configureMicroGamepad(_ gamepad: GCMicroGamepad) {
         gamepad.allowsRotation = true
@@ -164,13 +171,26 @@ class InputManager {
             }
         }
 
-        // Play/Pause -> cycle facing direction
+        // Play/Pause -> tap cycles facing direction, hold boosts.
+        // Facing changes on release so a hold that becomes a boost doesn't also turn the chopper.
         gamepad.buttonX.valueChangedHandler = { [weak self] _, _, pressed in
-            guard let self = self, pressed else { return }
-            let directions: [FacingDirection] = [.right, .left, .forward]
-            let direction = directions[self.facingCycleIndex % directions.count]
-            self.facingCycleIndex += 1
-            self.delegate?.inputFacingChanged(direction)
+            guard let self = self else { return }
+            if pressed {
+                self.playPauseHoldTriggeredBoost = false
+                let work = DispatchWorkItem { [weak self] in
+                    guard let self = self else { return }
+                    self.playPauseHoldTriggeredBoost = true
+                    self.delegate?.inputBoost()
+                }
+                self.playPauseHoldWorkItem = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.playPauseHoldDuration, execute: work)
+            } else {
+                self.playPauseHoldWorkItem?.cancel()
+                self.playPauseHoldWorkItem = nil
+                if !self.playPauseHoldTriggeredBoost {
+                    self.cycleFacing()
+                }
+            }
         }
 
         // Menu button -> pause
@@ -179,7 +199,15 @@ class InputManager {
         }
     }
 
+    private func cycleFacing() {
+        let directions: [FacingDirection] = [.right, .left, .forward]
+        let direction = directions[facingCycleIndex % directions.count]
+        facingCycleIndex += 1
+        delegate?.inputFacingChanged(direction)
+    }
+
     deinit {
+        playPauseHoldWorkItem?.cancel()
         NotificationCenter.default.removeObserver(self)
     }
 }

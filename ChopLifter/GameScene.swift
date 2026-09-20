@@ -115,6 +115,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         // Input
         inputManager.delegate = self
         inputManager.setupControllers()
+        installSwipeRecognizers(on: view)
 
         // Initial HUD values
         hud.updateLives(lives)
@@ -184,6 +185,55 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         guard !gameOver else { return }
         guard touches.contains(where: { $0.tapCount >= 2 }) else { return }
         dropPlayerBomb()
+    }
+
+    // MARK: - Siri Remote Double-Swipe Boost
+    //
+    // Swiping the touch surface twice in the same direction boosts the chopper that way.
+    // UIKit swipe recognizers run alongside the GameController touch-pad steering.
+
+    private var swipeRecognizers: [UISwipeGestureRecognizer] = []
+    private var lastSwipeDirection: UISwipeGestureRecognizer.Direction?
+    private var lastSwipeTime: TimeInterval = 0
+    private let doubleSwipeWindow: TimeInterval = 0.6
+
+    private func installSwipeRecognizers(on view: SKView) {
+        let directions: [UISwipeGestureRecognizer.Direction] = [.up, .down, .left, .right]
+        swipeRecognizers = directions.map { direction in
+            let recognizer = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
+            recognizer.direction = direction
+            recognizer.cancelsTouchesInView = false   // keep the double-tap bomb working
+            view.addGestureRecognizer(recognizer)
+            return recognizer
+        }
+    }
+
+    override func willMove(from view: SKView) {
+        swipeRecognizers.forEach { view.removeGestureRecognizer($0) }
+        swipeRecognizers.removeAll()
+    }
+
+    @objc private func handleSwipe(_ recognizer: UISwipeGestureRecognizer) {
+        guard !gameOver, !isPaused else { return }
+        let now = CACurrentMediaTime()
+        if recognizer.direction == lastSwipeDirection, now - lastSwipeTime <= doubleSwipeWindow {
+            lastSwipeDirection = nil
+            boostToward(recognizer.direction)
+        } else {
+            lastSwipeDirection = recognizer.direction
+            lastSwipeTime = now
+        }
+    }
+
+    private func boostToward(_ direction: UISwipeGestureRecognizer.Direction) {
+        let vector: CGVector
+        switch direction {
+        case .up:    vector = CGVector(dx: 0, dy: 1)
+        case .down:  vector = CGVector(dx: 0, dy: -1)
+        case .left:  vector = CGVector(dx: -1, dy: 0)
+        default:     vector = CGVector(dx: 1, dy: 0)
+        }
+        helicopter.tryBoost(direction: vector)
     }
 
     // MARK: - World Building
