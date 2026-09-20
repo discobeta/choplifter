@@ -11,6 +11,7 @@ class GameOverScene: SKScene {
     var totalHostages: Int = 64
     var dead: Int = 0
     var won: Bool = false
+    var level: Int = 1
 
     // MARK: - Convenience Init
 
@@ -27,38 +28,36 @@ class GameOverScene: SKScene {
 
     override func didMove(to view: SKView) {
         backgroundColor = UIColor(red: 0.02, green: 0.02, blue: 0.08, alpha: 1.0)
-        setupStarField()
+        setupBackdrop()
         setupTitle()
         setupStats()
         setupActions()
     }
 
-    // MARK: - Star Field Background
+    // MARK: - Backdrop
 
-    private func setupStarField() {
-        for _ in 0..<80 {
-            let star = SKShapeNode(circleOfRadius: CGFloat.random(in: 0.5...1.8))
-            star.fillColor = .white
-            star.strokeColor = .clear
-            star.position = CGPoint(
-                x: CGFloat.random(in: 0...size.width),
-                y: CGFloat.random(in: 0...size.height)
-            )
-            star.alpha = CGFloat.random(in: 0.15...0.6)
-            addChild(star)
+    /// The backdrop of the level the player ended on, dimmed so the stats stay readable.
+    private func setupBackdrop() {
+        let backdrop = BackgroundNode(
+            theme: LevelTheme.theme(for: level),
+            sceneSize: size,
+            worldWidth: GameConfig.worldWidth,
+            seed: UInt64(level) &+ 99
+        )
+        backdrop.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        backdrop.zPosition = -200
+        addChild(backdrop)
 
-            let twinkle = SKAction.sequence([
-                SKAction.fadeAlpha(to: CGFloat.random(in: 0.05...0.2), duration: Double.random(in: 1.5...3.5)),
-                SKAction.fadeAlpha(to: CGFloat.random(in: 0.4...0.8), duration: Double.random(in: 1.5...3.5))
-            ])
-            star.run(SKAction.repeatForever(twinkle))
-        }
+        let dim = SKSpriteNode(color: UIColor(red: 0.01, green: 0.01, blue: 0.04, alpha: 0.72), size: size)
+        dim.position = backdrop.position
+        dim.zPosition = -50
+        addChild(dim)
     }
 
     // MARK: - Title
 
     private func setupTitle() {
-        let titleText = won ? "MISSION COMPLETE" : "GAME OVER"
+        let titleText = won ? "CAMPAIGN COMPLETE" : "GAME OVER"
         let titleColor = won
             ? UIColor(red: 0.3, green: 1.0, blue: 0.3, alpha: 1.0)
             : UIColor(red: 1.0, green: 0.3, blue: 0.3, alpha: 1.0)
@@ -99,8 +98,13 @@ class GameOverScene: SKScene {
         let rating = calculateRating()
         let ratingColor = colorForRating(rating)
 
+        let levelText = won
+            ? "Levels Cleared:  \(GameConfig.totalLevels) / \(GameConfig.totalLevels)"
+            : "Level Reached:  \(level) / \(GameConfig.totalLevels)"
+
         let statLines: [(String, UIColor)] = [
             ("Score:  \(String(format: "%05d", finalScore))", .white),
+            (levelText, UIColor(red: 0.85, green: 0.85, blue: 1.0, alpha: 1.0)),
             ("Hostages Rescued:  \(rescued) / \(totalHostages)", UIColor(red: 0.3, green: 1.0, blue: 0.3, alpha: 1.0)),
             ("Hostages Lost:  \(dead)", dead > 0 ? UIColor(red: 1.0, green: 0.4, blue: 0.4, alpha: 1.0) : UIColor(white: 0.7, alpha: 1.0)),
             ("Rating:  \(rating)", ratingColor)
@@ -257,7 +261,7 @@ class GameOverScene: SKScene {
         guard !isTransitioning else { return }
         isTransitioning = true
 
-        let gameScene = GameScene(size: GameConfig.sceneSize)
+        let gameScene = GameScene(size: GameConfig.sceneSize, level: 1)
         gameScene.scaleMode = .aspectFit
         view?.presentScene(gameScene, transition: SKTransition.crossFade(withDuration: 1.0))
     }

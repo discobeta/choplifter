@@ -13,9 +13,20 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
     var tanks: [Tank] = []
     var jets: [Jet] = []
     var hud: HUDNode!
+    var background: BackgroundNode!
     var difficultyManager = DifficultyManager()
     var inputManager = InputManager()
     var cameraNode = SKCameraNode()
+
+    // MARK: - Level
+
+    /// 1-based level number. Each level is a full mission with its own backdrop.
+    var level = 1
+    var theme: LevelTheme { LevelTheme.theme(for: level) }
+
+    /// Hostage totals accumulated over previous levels, for the final tally.
+    var carriedRescued = 0
+    var carriedDead = 0
 
     // MARK: - Game State
 
@@ -25,6 +36,18 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
     var totalDead = 0
     var gameOver = false
     var missionWon = false
+
+    // MARK: - Init
+
+    convenience init(size: CGSize, level: Int, score: Int = 0, lives: Int = GameConfig.playerLives,
+                     carriedRescued: Int = 0, carriedDead: Int = 0) {
+        self.init(size: size)
+        self.level = max(1, level)
+        self.score = score
+        self.lives = lives
+        self.carriedRescued = carriedRescued
+        self.carriedDead = carriedDead
+    }
 
     // MARK: - Input State
 
@@ -56,7 +79,8 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
     // MARK: - Scene Lifecycle
 
     override func didMove(to view: SKView) {
-        backgroundColor = GameConfig.skyColor
+        backgroundColor = theme.skyTop
+        difficultyManager = DifficultyManager(level: level)
 
         // Physics world
         physicsWorld.gravity = CGVector(dx: 0, dy: -5)
@@ -79,6 +103,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         // Helicopter
         helicopter = Helicopter()
         helicopter.position = CGPoint(x: GameConfig.baseX, y: GameConfig.groundLevel + 60)
+        helicopter.onCrashComplete = { [weak self] in
+            self?.respawnHelicopter()
+        }
         worldNode.addChild(helicopter)
 
         // HUD (child of camera so it stays on screen)
@@ -95,9 +122,56 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         hud.updatePassengers(0)
         hud.updateRescued(0)
         hud.updateRemaining(totalHostages)
-        hud.updateScore(0)
-        hud.updateDangerLevel(0)
-        hud.showMessage("RESCUE THE HOSTAGES!", duration: 3.0)
+        hud.updateScore(score)
+        hud.updateLevel(level)
+        hud.updateDangerLevel(difficultyManager.dangerLevel)
+
+        showLevelIntro()
+    }
+
+    // MARK: - Level Intro
+
+    /// Large title card naming the level, shown over the HUD for a few seconds.
+    private func showLevelIntro() {
+        let card = SKNode()
+        card.zPosition = 1500
+        cameraNode.addChild(card)
+
+        let banner = SKSpriteNode(color: UIColor(white: 0, alpha: 0.55), size: CGSize(width: size.width, height: 220))
+        banner.position = CGPoint(x: 0, y: 60)
+        card.addChild(banner)
+
+        let levelLabel = SKLabelNode(fontNamed: "Futura-CondensedExtraBold")
+        levelLabel.text = "LEVEL \(level)"
+        levelLabel.fontSize = 96
+        levelLabel.fontColor = UIColor(red: 1.0, green: 0.78, blue: 0.30, alpha: 1.0)
+        levelLabel.verticalAlignmentMode = .center
+        levelLabel.position = CGPoint(x: 0, y: 100)
+        card.addChild(levelLabel)
+
+        let nameLabel = SKLabelNode(fontNamed: "Futura-Medium")
+        nameLabel.text = theme.name
+        nameLabel.fontSize = 44
+        nameLabel.fontColor = .white
+        nameLabel.verticalAlignmentMode = .center
+        nameLabel.position = CGPoint(x: 0, y: 30)
+        card.addChild(nameLabel)
+
+        let objective = SKLabelNode(fontNamed: "Courier-Bold")
+        objective.text = "RESCUE THE HOSTAGES"
+        objective.fontSize = 28
+        objective.fontColor = UIColor(white: 0.85, alpha: 1.0)
+        objective.verticalAlignmentMode = .center
+        objective.position = CGPoint(x: 0, y: -20)
+        card.addChild(objective)
+
+        card.alpha = 0
+        card.run(SKAction.sequence([
+            SKAction.fadeIn(withDuration: 0.4),
+            SKAction.wait(forDuration: 3.2),
+            SKAction.fadeOut(withDuration: 0.6),
+            SKAction.removeFromParent()
+        ]))
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -113,7 +187,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
     private func buildGround() {
         // Main ground
         let ground = SKSpriteNode(
-            color: GameConfig.groundColor,
+            color: theme.ground,
             size: CGSize(width: GameConfig.worldWidth, height: GameConfig.groundLevel)
         )
         ground.position = CGPoint(x: GameConfig.worldWidth / 2, y: GameConfig.groundLevel / 2)
@@ -129,7 +203,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
 
         // Dirt layer on top of ground
         let dirt = SKSpriteNode(
-            color: GameConfig.dirtColor,
+            color: theme.dirt,
             size: CGSize(width: GameConfig.worldWidth, height: 6)
         )
         dirt.position = CGPoint(x: GameConfig.worldWidth / 2, y: GameConfig.groundLevel + 3)
@@ -140,7 +214,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         for i in 0..<16 {
             let stripWidth = CGFloat.random(in: 200...600)
             let strip = SKSpriteNode(
-                color: GameConfig.groundColor.withAlphaComponent(0.7),
+                color: theme.groundDetail,
                 size: CGSize(width: stripWidth, height: CGFloat.random(in: 3...8))
             )
             strip.position = CGPoint(
@@ -152,61 +226,16 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         }
     }
 
+    /// Parallax sky, mountains and foliage for this level's theme. Lives on the camera so it
+    /// stays on screen; `update` slides each layer by the camera's travel.
     private func buildBackground() {
-        // Mountains
-        let mountainData: [(x: CGFloat, baseWidth: CGFloat, height: CGFloat, color: UIColor)] = [
-            (1200, 800, 350, UIColor(red: 0.25, green: 0.35, blue: 0.5, alpha: 0.4)),
-            (3000, 1200, 500, UIColor(red: 0.2, green: 0.3, blue: 0.45, alpha: 0.35)),
-            (5200, 900, 400, UIColor(red: 0.22, green: 0.32, blue: 0.48, alpha: 0.38)),
-            (7200, 700, 320, UIColor(red: 0.28, green: 0.38, blue: 0.52, alpha: 0.4))
-        ]
-
-        for mtn in mountainData {
-            let path = CGMutablePath()
-            path.move(to: CGPoint(x: -mtn.baseWidth / 2, y: 0))
-            path.addLine(to: CGPoint(x: CGFloat.random(in: -50...50), y: mtn.height))
-            path.addLine(to: CGPoint(x: mtn.baseWidth / 2, y: 0))
-            path.closeSubpath()
-
-            let mountain = SKShapeNode(path: path)
-            mountain.fillColor = mtn.color
-            mountain.strokeColor = .clear
-            mountain.position = CGPoint(x: mtn.x, y: GameConfig.groundLevel)
-            mountain.zPosition = -10
-            worldNode.addChild(mountain)
-        }
-
-        // Clouds
-        for _ in 0..<6 {
-            let cloud = createCloud()
-            let cloudX = CGFloat.random(in: 0...GameConfig.worldWidth)
-            let cloudY = CGFloat.random(in: 400...900)
-            cloud.position = CGPoint(x: cloudX, y: cloudY)
-            cloud.zPosition = -5
-            worldNode.addChild(cloud)
-
-            // Slow drift
-            let driftDistance: CGFloat = CGFloat.random(in: 60...150)
-            let driftDuration = Double.random(in: 20...40)
-            let driftRight = SKAction.moveBy(x: driftDistance, y: 0, duration: driftDuration)
-            let driftLeft = SKAction.moveBy(x: -driftDistance, y: 0, duration: driftDuration)
-            cloud.run(SKAction.repeatForever(SKAction.sequence([driftRight, driftLeft])))
-        }
-    }
-
-    private func createCloud() -> SKNode {
-        let cloud = SKNode()
-        let puffCount = Int.random(in: 2...4)
-        for i in 0..<puffCount {
-            let w = CGFloat.random(in: 80...160)
-            let h = CGFloat.random(in: 25...50)
-            let puff = SKShapeNode(ellipseOf: CGSize(width: w, height: h))
-            puff.fillColor = UIColor(white: 1.0, alpha: 0.25)
-            puff.strokeColor = .clear
-            puff.position = CGPoint(x: CGFloat(i) * 40 - 40, y: CGFloat.random(in: -10...10))
-            cloud.addChild(puff)
-        }
-        return cloud
+        background = BackgroundNode(
+            theme: theme,
+            sceneSize: size,
+            worldWidth: GameConfig.worldWidth,
+            seed: UInt64(level)
+        )
+        cameraNode.addChild(background)
     }
 
     private func buildBase() {
@@ -268,6 +297,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         let maxCamX = GameConfig.worldWidth - size.width / 2
         cameraNode.position.x = max(minCamX, min(helicopter.position.x, maxCamX))
         cameraNode.position.y = size.height / 2
+        background.update(cameraX: cameraNode.position.x)
 
         // Update hostages
         updateHostages(deltaTime: deltaTime)
@@ -811,21 +841,19 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         spawnExplosion(at: helicopter.position)
 
         if lives > 0 {
-            hud.showMessage("HELICOPTER DESTROYED! LIVES: \(lives)", duration: 2.0)
-            run(SKAction.sequence([
-                SKAction.wait(forDuration: 2.0),
-                SKAction.run { [weak self] in
-                    guard let self = self, !self.gameOver else { return }
-                    self.helicopter.reset(at: CGPoint(
-                        x: GameConfig.baseX,
-                        y: GameConfig.groundLevel + 60
-                    ))
-                }
-            ]))
+            // The helicopter's crash animation calls back into `respawnHelicopter` when it ends.
+            hud.showMessage("HELICOPTER DESTROYED! LIVES: \(lives)", duration: 3.0)
         } else {
             hud.showMessage("GAME OVER", duration: 2.0)
             endGame(won: false)
         }
+    }
+
+    /// Puts a fresh helicopter back on the pad once the crash sequence has finished.
+    private func respawnHelicopter() {
+        guard !gameOver, lives > 0 else { return }
+        helicopter.reset(at: CGPoint(x: GameConfig.baseX, y: GameConfig.groundLevel + 60))
+        hud.showMessage("BACK IN THE AIR", duration: 1.5)
     }
 
     private func spawnExplosion(at point: CGPoint) {
@@ -866,7 +894,12 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         gameOver = true
         missionWon = won
 
-        let message = won ? "MISSION COMPLETE!" : "MISSION FAILED"
+        if won && level < GameConfig.totalLevels {
+            advanceToNextLevel()
+            return
+        }
+
+        let message = won ? "CAMPAIGN COMPLETE!" : "MISSION FAILED"
         hud.showMessage(message, duration: 3.0)
 
         run(SKAction.sequence([
@@ -875,12 +908,37 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
                 guard let self = self else { return }
                 let scene = GameOverScene(size: GameConfig.sceneSize)
                 scene.finalScore = self.score
-                scene.rescued = self.totalRescued
-                scene.totalHostages = self.totalHostages
-                scene.dead = self.totalDead
+                scene.rescued = self.carriedRescued + self.totalRescued
+                scene.totalHostages = self.totalHostages * self.level
+                scene.dead = self.carriedDead + self.totalDead
                 scene.won = won
+                scene.level = self.level
                 scene.scaleMode = .aspectFit
                 self.view?.presentScene(scene, transition: SKTransition.crossFade(withDuration: 1.5))
+            }
+        ]))
+    }
+
+    /// Mission cleared with levels remaining: carry score and lives into the next backdrop.
+    private func advanceToNextLevel() {
+        let nextLevel = level + 1
+        let nextTheme = LevelTheme.theme(for: nextLevel)
+        hud.showMessage("MISSION COMPLETE!  NEXT: \(nextTheme.name)", duration: 3.0)
+
+        run(SKAction.sequence([
+            SKAction.wait(forDuration: 3.0),
+            SKAction.run { [weak self] in
+                guard let self = self else { return }
+                let scene = GameScene(
+                    size: GameConfig.sceneSize,
+                    level: nextLevel,
+                    score: self.score,
+                    lives: self.lives,
+                    carriedRescued: self.carriedRescued + self.totalRescued,
+                    carriedDead: self.carriedDead + self.totalDead
+                )
+                scene.scaleMode = .aspectFit
+                self.view?.presentScene(scene, transition: SKTransition.fade(with: .black, duration: 1.5))
             }
         ]))
     }

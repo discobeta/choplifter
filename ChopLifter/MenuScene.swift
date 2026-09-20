@@ -3,13 +3,22 @@ import SpriteKit
 class MenuScene: SKScene {
 
     private var isTransitioning = false
-    private let menuHeliRightTexture: SKTexture = {
-        let texture = SKTexture(imageNamed: "heli_left")
-        texture.filteringMode = .nearest
-        return texture
-    }()
-    private let menuHeliLeftTexture: SKTexture = {
-        let texture = SKTexture(imageNamed: "heli_right")
+
+    // Backdrop pans slowly across the world so the parallax layers drift.
+    private var background: BackgroundNode!
+    private var panX: CGFloat = GameConfig.sceneSize.width / 2
+    private var panDirection: CGFloat = 1
+    private var lastUpdateTime: TimeInterval = 0
+
+    private var chopper: SKSpriteNode!
+    private var chopperShadow: SKShapeNode!
+
+    private let theme = LevelTheme.all[1]   // Burning Dusk
+    private let gold = UIColor(red: 1.0, green: 0.80, blue: 0.30, alpha: 1.0)
+    private let groundTop = GameConfig.groundLevel
+
+    private let chopperTexture: SKTexture = {
+        let texture = SKTexture(imageNamed: "chopper")
         texture.filteringMode = .nearest
         return texture
     }()
@@ -17,252 +26,373 @@ class MenuScene: SKScene {
     // MARK: - Lifecycle
 
     override func didMove(to view: SKView) {
-        backgroundColor = UIColor(red: 0.02, green: 0.02, blue: 0.08, alpha: 1.0)
-        setupStarField()
-        setupMovingClouds()
+        backgroundColor = theme.skyTop
+        physicsWorld.gravity = .zero
+
+        setupBackdrop()
+        setupGround()
+        setupTableau()
         setupTitle()
         setupSubtitle()
-        setupHelicopterSilhouette()
+        setupChopper()
         setupPressToStart()
-        setupControlsHint()
+        setupControlsPanel()
     }
 
-    // MARK: - Background: Star Field
+    override func update(_ currentTime: TimeInterval) {
+        if lastUpdateTime == 0 { lastUpdateTime = currentTime }
+        let deltaTime = min(currentTime - lastUpdateTime, 1.0 / 30.0)
+        lastUpdateTime = currentTime
 
-    private func setupStarField() {
-        let starCount = 120
-        for _ in 0..<starCount {
-            let star = SKShapeNode(circleOfRadius: CGFloat.random(in: 0.5...2.0))
-            star.fillColor = .white
-            star.strokeColor = .clear
-            star.position = CGPoint(
-                x: CGFloat.random(in: 0...size.width),
-                y: CGFloat.random(in: size.height * 0.25...size.height)
+        // Gentle back-and-forth pan of the parallax layers.
+        let minX = size.width / 2
+        let maxX = GameConfig.worldWidth - size.width / 2
+        panX += panDirection * 14 * CGFloat(deltaTime)
+        if panX >= maxX { panX = maxX; panDirection = -1 }
+        if panX <= minX { panX = minX; panDirection = 1 }
+        background.update(cameraX: panX)
+
+        // Ground shadow tracks the helicopter, shrinking as it climbs.
+        if let chopper = chopper, let shadow = chopperShadow {
+            shadow.position.x = chopper.position.x
+            let altitude = max(0, chopper.position.y - groundTop)
+            let scale = max(0.35, 1.0 - altitude / 900)
+            shadow.xScale = scale
+            shadow.yScale = scale * 0.8
+            shadow.alpha = 0.18 + 0.12 * scale
+        }
+    }
+
+    // MARK: - Backdrop
+
+    private func setupBackdrop() {
+        background = BackgroundNode(
+            theme: theme,
+            sceneSize: size,
+            worldWidth: GameConfig.worldWidth,
+            seed: 7
+        )
+        background.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        background.zPosition = -200
+        addChild(background)
+
+        // Darken the top of the sky so the title reads cleanly.
+        let shade = SKSpriteNode(
+            texture: BackgroundNode.gradientTexture(
+                colors: [UIColor(white: 0, alpha: 0.0), UIColor(white: 0, alpha: 0.5)],
+                locations: [0.0, 1.0],
+                height: 64
+            ),
+            size: CGSize(width: size.width, height: size.height * 0.5)
+        )
+        shade.anchorPoint = CGPoint(x: 0.5, y: 1)
+        shade.position = CGPoint(x: size.width / 2, y: size.height)
+        shade.zPosition = -40
+        addChild(shade)
+    }
+
+    // MARK: - Ground
+
+    private func setupGround() {
+        let ground = SKSpriteNode(color: theme.ground, size: CGSize(width: size.width, height: groundTop))
+        ground.anchorPoint = CGPoint(x: 0, y: 0)
+        ground.position = .zero
+        ground.zPosition = 0
+        addChild(ground)
+
+        let dirt = SKSpriteNode(color: theme.dirt, size: CGSize(width: size.width, height: 6))
+        dirt.anchorPoint = CGPoint(x: 0, y: 0)
+        dirt.position = CGPoint(x: 0, y: groundTop)
+        dirt.zPosition = 0.5
+        addChild(dirt)
+
+        for i in 0..<8 {
+            let strip = SKSpriteNode(
+                color: theme.groundDetail,
+                size: CGSize(width: CGFloat.random(in: 120...320), height: CGFloat.random(in: 3...7))
             )
-            star.alpha = CGFloat.random(in: 0.2...0.8)
-            addChild(star)
-
-            // Subtle twinkling
-            let twinkleDuration = Double.random(in: 1.5...4.0)
-            let fadeOut = SKAction.fadeAlpha(to: CGFloat.random(in: 0.05...0.3), duration: twinkleDuration)
-            let fadeIn = SKAction.fadeAlpha(to: CGFloat.random(in: 0.5...1.0), duration: twinkleDuration)
-            star.run(SKAction.repeatForever(SKAction.sequence([fadeOut, fadeIn])))
-        }
-    }
-
-    // MARK: - Background: Moving Clouds
-
-    private func setupMovingClouds() {
-        let cloudCount = 5
-        for i in 0..<cloudCount {
-            let cloud = createCloud()
-            let yPos = CGFloat.random(in: size.height * 0.15...size.height * 0.55)
-            cloud.position = CGPoint(
-                x: CGFloat.random(in: -200...size.width + 200),
-                y: yPos
+            strip.position = CGPoint(
+                x: CGFloat(i) * 250 + CGFloat.random(in: 0...120),
+                y: CGFloat.random(in: 18...groundTop - 12)
             )
-            cloud.alpha = CGFloat.random(in: 0.04...0.12)
-            cloud.zPosition = 1
-            addChild(cloud)
-
-            let speed = Double.random(in: 40...90)
-            animateCloud(cloud, speed: speed, index: i)
+            strip.zPosition = 0.1
+            addChild(strip)
         }
     }
 
-    private func createCloud() -> SKNode {
-        let cloud = SKNode()
-        let widths: [CGFloat] = [120, 90, 80]
-        let heights: [CGFloat] = [30, 25, 20]
-        let offsets: [CGPoint] = [
-            CGPoint(x: 0, y: 0),
-            CGPoint(x: 50, y: 10),
-            CGPoint(x: -40, y: 5)
-        ]
-        for i in 0..<3 {
-            let puff = SKShapeNode(ellipseOf: CGSize(width: widths[i], height: heights[i]))
-            puff.fillColor = UIColor(white: 0.7, alpha: 1.0)
-            puff.strokeColor = .clear
-            puff.position = offsets[i]
-            cloud.addChild(puff)
+    // MARK: - Ground Tableau
+
+    /// The real game props, dressed as a diorama: base on the left, enemy ground on the right.
+    private func setupTableau() {
+        let base = Base()
+        base.position.x = size.width * 0.20
+        stripPhysics(base)
+        addChild(base)
+
+        let tank = Tank(at: size.width * 0.52)
+        stripPhysics(tank)
+        tank.zPosition = 2
+        addChild(tank)
+
+        for x in [size.width * 0.72, size.width * 0.88] {
+            let barracks = Barracks(positionX: x)
+            stripPhysics(barracks)
+            addChild(barracks)
         }
-        return cloud
+
+        // A handful of waiting hostages outside the barracks.
+        for i in 0..<4 {
+            let hostage = Hostage()
+            hostage.isHidden = false
+            hostage.position = CGPoint(x: size.width * 0.72 + 70 + CGFloat(i) * 22, y: groundTop + 12)
+            hostage.zPosition = 2
+            addChild(hostage)
+
+            let bob = SKAction.sequence([
+                SKAction.moveBy(x: 0, y: 3, duration: 0.35),
+                SKAction.moveBy(x: 0, y: -3, duration: 0.35)
+            ])
+            hostage.run(SKAction.sequence([
+                SKAction.wait(forDuration: Double(i) * 0.2),
+                SKAction.repeatForever(bob)
+            ]))
+        }
     }
 
-    private func animateCloud(_ cloud: SKNode, speed: Double, index: Int) {
-        let travelDistance = size.width + 400
-        let duration = Double(travelDistance) / speed
-
-        let moveRight = SKAction.moveTo(x: size.width + 200, duration: duration * Double(size.width + 200 - cloud.position.x) / travelDistance)
-        let resetLeft = SKAction.moveTo(x: -200, duration: 0)
-        let moveFull = SKAction.moveTo(x: size.width + 200, duration: duration)
-
-        cloud.run(SKAction.sequence([
-            moveRight,
-            resetLeft,
-            SKAction.repeatForever(SKAction.sequence([moveFull, resetLeft]))
-        ]))
+    private func stripPhysics(_ node: SKNode) {
+        node.physicsBody = nil
+        for child in node.children { stripPhysics(child) }
     }
 
     // MARK: - Title
 
     private func setupTitle() {
-        let title = SKLabelNode(fontNamed: "Helvetica-Bold")
-        title.text = "CHOPLIFTER"
-        title.fontSize = 72
-        title.fontColor = .white
-        title.position = CGPoint(x: size.width / 2, y: size.height * 0.72)
-        title.zPosition = 10
-        title.alpha = 0
-        addChild(title)
+        let titleY = size.height * 0.72
+        let fontName = "Futura-CondensedExtraBold"
+        let fontSize: CGFloat = 176
 
-        // Glow effect via duplicate label behind
-        let glow = SKLabelNode(fontNamed: "Helvetica-Bold")
-        glow.text = "CHOPLIFTER"
-        glow.fontSize = 72
-        glow.fontColor = UIColor(red: 0.3, green: 0.6, blue: 1.0, alpha: 0.4)
-        glow.position = CGPoint(x: size.width / 2, y: size.height * 0.72)
-        glow.zPosition = 9
-        glow.alpha = 0
+        func makeLabel(color: UIColor, offset: CGPoint, z: CGFloat) -> SKLabelNode {
+            let label = SKLabelNode(fontNamed: fontName)
+            label.text = "CHOPLIFTER"
+            label.fontSize = fontSize
+            label.fontColor = color
+            label.verticalAlignmentMode = .center
+            label.position = CGPoint(x: size.width / 2 + offset.x, y: titleY + offset.y)
+            label.zPosition = z
+            label.alpha = 0
+            addChild(label)
+            return label
+        }
+
+        let glow = makeLabel(color: UIColor(red: 1.0, green: 0.55, blue: 0.15, alpha: 0.45), offset: .zero, z: 8)
         glow.setScale(1.05)
-        addChild(glow)
+        glow.blendMode = .add
 
-        let fadeIn = SKAction.fadeIn(withDuration: 1.2)
-        title.run(fadeIn)
-        glow.run(SKAction.sequence([
-            SKAction.wait(forDuration: 0.2),
-            fadeIn
-        ]))
+        let shadow = makeLabel(color: UIColor(red: 0.22, green: 0.06, blue: 0.02, alpha: 0.9), offset: CGPoint(x: 6, y: -10), z: 9)
+        let title = makeLabel(color: gold, offset: .zero, z: 10)
 
-        // Subtle glow pulse
-        let pulseGlow = SKAction.sequence([
-            SKAction.fadeAlpha(to: 0.2, duration: 2.0),
-            SKAction.fadeAlpha(to: 0.5, duration: 2.0)
+        // Entrance: drop in with a slight overshoot.
+        title.setScale(1.35)
+        shadow.setScale(1.35)
+        let entrance = SKAction.group([
+            SKAction.fadeIn(withDuration: 0.6),
+            SKAction.sequence([
+                SKAction.scale(to: 0.96, duration: 0.55),
+                SKAction.scale(to: 1.0, duration: 0.15)
+            ])
         ])
+        entrance.timingMode = .easeOut
+        title.run(entrance)
+        shadow.run(entrance)
+
         glow.run(SKAction.sequence([
-            SKAction.wait(forDuration: 1.5),
-            SKAction.repeatForever(pulseGlow)
+            SKAction.wait(forDuration: 0.5),
+            SKAction.fadeAlpha(to: 0.6, duration: 0.8),
+            SKAction.repeatForever(SKAction.sequence([
+                SKAction.fadeAlpha(to: 0.25, duration: 2.2),
+                SKAction.fadeAlpha(to: 0.6, duration: 2.2)
+            ]))
         ]))
     }
 
     // MARK: - Subtitle
 
     private func setupSubtitle() {
-        let subtitle = SKLabelNode(fontNamed: "Helvetica-Bold")
-        subtitle.text = "HOSTAGE RESCUE"
-        subtitle.fontSize = 36
-        subtitle.fontColor = UIColor(red: 0.7, green: 0.8, blue: 1.0, alpha: 1.0)
-        subtitle.position = CGPoint(x: size.width / 2, y: size.height * 0.64)
+        let subtitleY = size.height * 0.615
+        let cream = UIColor(red: 1.0, green: 0.94, blue: 0.82, alpha: 1.0)
+
+        let subtitle = SKLabelNode()
+        subtitle.attributedText = NSAttributedString(
+            string: "HOSTAGE RESCUE",
+            attributes: [
+                .font: UIFont(name: "Futura-Medium", size: 40) ?? UIFont.systemFont(ofSize: 40, weight: .medium),
+                .foregroundColor: cream,
+                .kern: 14
+            ]
+        )
+        subtitle.verticalAlignmentMode = .center
+        subtitle.position = CGPoint(x: size.width / 2 + 7, y: subtitleY)
         subtitle.zPosition = 10
         subtitle.alpha = 0
         addChild(subtitle)
 
+        // Flanking rules
+        for side: CGFloat in [-1, 1] {
+            let rule = SKSpriteNode(color: cream.withAlphaComponent(0.7), size: CGSize(width: 220, height: 2))
+            rule.position = CGPoint(x: size.width / 2 + side * 380, y: subtitleY)
+            rule.zPosition = 10
+            rule.alpha = 0
+            addChild(rule)
+            rule.run(SKAction.sequence([
+                SKAction.wait(forDuration: 0.9),
+                SKAction.fadeAlpha(to: 0.7, duration: 0.8)
+            ]))
+        }
+
         subtitle.run(SKAction.sequence([
-            SKAction.wait(forDuration: 0.8),
-            SKAction.fadeIn(withDuration: 1.0)
+            SKAction.wait(forDuration: 0.7),
+            SKAction.fadeIn(withDuration: 0.8)
         ]))
     }
 
-    // MARK: - Animated Helicopter
+    // MARK: - Animated Chopper
 
-    private func setupHelicopterSilhouette() {
-        let heli = SKSpriteNode(texture: menuHeliRightTexture, size: CGSize(width: 210, height: 87))
-        heli.zPosition = 10
-        heli.alpha = 0.92
+    private func setupChopper() {
+        let flightY = size.height * 0.47
 
-        // Position and animate flight path
-        heli.position = CGPoint(x: -100, y: size.height * 0.48)
-        addChild(heli)
+        chopperShadow = SKShapeNode(ellipseOf: CGSize(width: 220, height: 26))
+        chopperShadow.fillColor = UIColor(white: 0, alpha: 1)
+        chopperShadow.strokeColor = .clear
+        chopperShadow.alpha = 0.25
+        chopperShadow.position = CGPoint(x: -200, y: groundTop + 4)
+        chopperShadow.zPosition = 1
+        addChild(chopperShadow)
+
+        chopper = SKSpriteNode(texture: chopperTexture, size: CGSize(width: 330, height: 130))
+        chopper.zPosition = 12
+        chopper.position = CGPoint(x: -250, y: flightY)
+        addChild(chopper)
+
+        let tilt: CGFloat = 0.13
+        let crossTime = 9.0
+
+        func bobSequence(count: Int) -> SKAction {
+            var steps: [SKAction] = []
+            for i in 0..<count {
+                let amplitude = CGFloat(i % 2 == 0 ? 22 : 14)
+                steps.append(SKAction.moveBy(x: 0, y: amplitude, duration: crossTime / Double(count * 2)))
+                steps.append(SKAction.moveBy(x: 0, y: -amplitude, duration: crossTime / Double(count * 2)))
+            }
+            return SKAction.sequence(steps)
+        }
 
         let flyRight = SKAction.group([
-            SKAction.moveTo(x: size.width + 100, duration: 8.0),
-            SKAction.sequence([
-                SKAction.moveBy(x: 0, y: 20, duration: 1.5),
-                SKAction.moveBy(x: 0, y: -20, duration: 1.5),
-                SKAction.moveBy(x: 0, y: 15, duration: 1.2),
-                SKAction.moveBy(x: 0, y: -15, duration: 1.3),
-                SKAction.moveBy(x: 0, y: 20, duration: 1.5),
-                SKAction.moveBy(x: 0, y: -20, duration: 1.5)
-            ])
+            SKAction.moveTo(x: size.width + 250, duration: crossTime),
+            bobSequence(count: 3)
         ])
-
         let flyLeft = SKAction.group([
-            SKAction.moveTo(x: -100, duration: 8.0),
-            SKAction.sequence([
-                SKAction.moveBy(x: 0, y: -15, duration: 1.3),
-                SKAction.moveBy(x: 0, y: 15, duration: 1.2),
-                SKAction.moveBy(x: 0, y: -20, duration: 1.5),
-                SKAction.moveBy(x: 0, y: 20, duration: 1.5),
-                SKAction.moveBy(x: 0, y: -15, duration: 1.3),
-                SKAction.moveBy(x: 0, y: 15, duration: 1.2)
-            ])
+            SKAction.moveTo(x: -250, duration: crossTime),
+            bobSequence(count: 3)
         ])
 
-        let faceLeft = SKAction.run { [weak self] in
-            guard let self = self else { return }
-            heli.texture = self.menuHeliLeftTexture
-        }
-        let faceRight = SKAction.run { [weak self] in
-            guard let self = self else { return }
-            heli.texture = self.menuHeliRightTexture
-        }
+        let faceRight = SKAction.run { [weak self] in self?.chopper.xScale = 1 }
+        let faceLeft = SKAction.run { [weak self] in self?.chopper.xScale = -1 }
+        let noseDownRight = SKAction.rotate(toAngle: -tilt, duration: 0.6)
+        let noseDownLeft = SKAction.rotate(toAngle: tilt, duration: 0.6)
+        let level = SKAction.rotate(toAngle: 0, duration: 0.5)
 
-        let loop = SKAction.repeatForever(SKAction.sequence([
-            flyRight,
-            SKAction.wait(forDuration: 0.5),
+        chopper.run(SKAction.repeatForever(SKAction.sequence([
+            faceRight,
+            SKAction.group([flyRight, SKAction.sequence([noseDownRight, SKAction.wait(forDuration: crossTime - 1.2), level])]),
+            SKAction.wait(forDuration: 0.4),
             faceLeft,
-            flyLeft,
-            SKAction.wait(forDuration: 0.5),
-            faceRight
-        ]))
-
-        heli.run(loop)
+            SKAction.group([flyLeft, SKAction.sequence([noseDownLeft, SKAction.wait(forDuration: crossTime - 1.2), level])]),
+            SKAction.wait(forDuration: 0.4)
+        ])))
     }
 
     // MARK: - Press To Start
 
     private func setupPressToStart() {
-        let label = SKLabelNode(fontNamed: "Helvetica-Bold")
+        let container = SKNode()
+        container.position = CGPoint(x: size.width / 2, y: size.height * 0.355)
+        container.zPosition = 10
+        container.alpha = 0
+        addChild(container)
+
+        let pill = SKShapeNode(rectOf: CGSize(width: 540, height: 86), cornerRadius: 43)
+        pill.fillColor = UIColor(white: 0, alpha: 0.45)
+        pill.strokeColor = gold
+        pill.lineWidth = 3
+        container.addChild(pill)
+
+        let label = SKLabelNode(fontNamed: "Futura-Bold")
         label.text = "PRESS TO START"
         label.fontSize = 40
         label.fontColor = .white
-        label.position = CGPoint(x: size.width / 2, y: size.height * 0.28)
-        label.zPosition = 10
-        label.alpha = 0
-        addChild(label)
+        label.verticalAlignmentMode = .center
+        label.position = CGPoint(x: 0, y: 2)
+        container.addChild(label)
 
         let appear = SKAction.sequence([
-            SKAction.wait(forDuration: 2.0),
-            SKAction.fadeIn(withDuration: 0.8)
+            SKAction.wait(forDuration: 1.6),
+            SKAction.fadeIn(withDuration: 0.6)
         ])
-
         let pulse = SKAction.repeatForever(SKAction.sequence([
-            SKAction.fadeAlpha(to: 0.3, duration: 1.0),
-            SKAction.fadeAlpha(to: 1.0, duration: 1.0)
+            SKAction.fadeAlpha(to: 0.55, duration: 0.9),
+            SKAction.fadeAlpha(to: 1.0, duration: 0.9)
         ]))
-
-        label.run(SKAction.sequence([appear, pulse]))
+        container.run(SKAction.sequence([appear, pulse]))
     }
 
-    // MARK: - Controls Hint
+    // MARK: - Controls Panel
 
-    private func setupControlsHint() {
-        let hint = SKLabelNode(fontNamed: "Helvetica")
-        hint.text = "CONTROLLER: Stick=Move, A=Fire, LB/RB=Aim  |  REMOTE: Swipe=Move, Click=Fire, Play=Aim"
-        hint.fontSize = 22
-        hint.fontColor = UIColor(white: 0.5, alpha: 1.0)
-        hint.position = CGPoint(x: size.width / 2, y: size.height * 0.06)
-        hint.zPosition = 10
-        hint.alpha = 0
-        addChild(hint)
+    private func setupControlsPanel() {
+        let panel = SKNode()
+        panel.position = CGPoint(x: size.width / 2, y: size.height * 0.235)
+        panel.zPosition = 10
+        panel.alpha = 0
+        addChild(panel)
 
-        hint.run(SKAction.sequence([
-            SKAction.wait(forDuration: 3.0),
-            SKAction.fadeAlpha(to: 0.6, duration: 1.5)
+        let backing = SKShapeNode(rectOf: CGSize(width: 1180, height: 126), cornerRadius: 14)
+        backing.fillColor = UIColor(white: 0, alpha: 0.38)
+        backing.strokeColor = UIColor(white: 1, alpha: 0.12)
+        backing.lineWidth = 1
+        panel.addChild(backing)
+
+        let rows: [(String, String)] = [
+            ("CONTROLLER", "Stick Move   ·   A Fire   ·   LB / RB Aim"),
+            ("REMOTE", "Swipe Move   ·   Click Fire   ·   Play Aim   ·   Double-tap Bomb"),
+            ("KEYBOARD", "WASD / Arrows Move   ·   Space Fire   ·   Q / E Aim")
+        ]
+
+        for (index, row) in rows.enumerated() {
+            let y = 36 - CGFloat(index) * 36
+
+            let device = SKLabelNode(fontNamed: "Futura-Bold")
+            device.text = row.0
+            device.fontSize = 22
+            device.fontColor = gold
+            device.horizontalAlignmentMode = .right
+            device.verticalAlignmentMode = .center
+            device.position = CGPoint(x: -300, y: y)
+            panel.addChild(device)
+
+            let detail = SKLabelNode(fontNamed: "Courier-Bold")
+            detail.text = row.1
+            detail.fontSize = 22
+            detail.fontColor = UIColor(white: 0.88, alpha: 1.0)
+            detail.horizontalAlignmentMode = .left
+            detail.verticalAlignmentMode = .center
+            detail.position = CGPoint(x: -270, y: y)
+            panel.addChild(detail)
+        }
+
+        panel.run(SKAction.sequence([
+            SKAction.wait(forDuration: 2.4),
+            SKAction.fadeAlpha(to: 0.95, duration: 1.0)
         ]))
     }
-
-    // MARK: - Ground Silhouette
 
     // MARK: - Input Handling
 
@@ -298,9 +428,9 @@ class MenuScene: SKScene {
         guard !isTransitioning else { return }
         isTransitioning = true
 
-        let gameScene = GameScene(size: GameConfig.sceneSize)
+        let gameScene = GameScene(size: GameConfig.sceneSize, level: 1)
         gameScene.scaleMode = .aspectFit
-        view?.presentScene(gameScene, transition: SKTransition.crossFade(withDuration: 1.0))
+        view?.presentScene(gameScene, transition: SKTransition.fade(with: .black, duration: 1.0))
     }
 
     private func isStartKeyPress(_ press: UIPress) -> Bool {

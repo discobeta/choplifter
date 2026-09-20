@@ -31,6 +31,8 @@ class HUDNode: SKNode {
 
     private var currentRescued: Int = 0
     private var currentRemaining: Int = GameConfig.hostagesPerBarracks * GameConfig.totalBarracks
+    private var currentLevel: Int = 1
+    private var currentDanger: Int = 0
 
     // MARK: - Constants
 
@@ -77,7 +79,7 @@ class HUDNode: SKNode {
         // Top-right: Danger Level
         configureLabelPair(
             label: dangerLabel, shadow: dangerShadow,
-            text: "DANGER: 0",
+            text: "LEVEL 1   DANGER: 0",
             position: CGPoint(x: halfWidth - 40, y: topY),
             alignment: .left
         )
@@ -169,7 +171,17 @@ class HUDNode: SKNode {
     }
 
     func updateDangerLevel(_ level: Int) {
-        let text = "DANGER: \(level)"
+        currentDanger = level
+        refreshDangerText()
+    }
+
+    func updateLevel(_ level: Int) {
+        currentLevel = level
+        refreshDangerText()
+    }
+
+    private func refreshDangerText() {
+        let text = "LEVEL \(currentLevel)   DANGER: \(currentDanger)"
         dangerLabel.text = text
         dangerShadow.text = text
     }

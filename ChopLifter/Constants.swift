@@ -22,6 +22,12 @@ struct GameConfig {
     static let groundLevel: CGFloat = 100
     static let sceneSize = CGSize(width: 1920, height: 1080)
 
+    // Levels
+    /// Number of missions to complete before the campaign is won. Each uses a different backdrop.
+    static let totalLevels = 5
+    /// Extra danger applied at the start of each level beyond the first.
+    static let dangerPerLevel = 2
+
     // Positions
     static let baseX: CGFloat = 600
     static let barracksPositions: [CGFloat] = [2500, 4000, 5500, 7000]

@@ -50,6 +50,7 @@ ChopLifter/
 ├── GameViewController.swift
 ├── MenuScene.swift        # Title / start screen
 ├── GameOverScene.swift    # End-of-game screen
+├── LevelTheme.swift       # Per-level palettes + parallax backdrop
 ├── Helicopter.swift       # Player helicopter logic
 ├── Hostage.swift          # Hostage behavior & states
 ├── Barracks.swift         # Barracks building logic

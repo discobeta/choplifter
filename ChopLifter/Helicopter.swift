@@ -30,6 +30,9 @@ class Helicopter: SKNode {
     var isInvulnerable: Bool = false
     private(set) var isFiring: Bool = false
 
+    /// Called once the full crash animation (fall, impact, burn-out) has played.
+    var onCrashComplete: (() -> Void)?
+
     private var transitionCooldown: TimeInterval = 0
     private var currentTiltAngle: CGFloat = 0
 
@@ -250,13 +253,62 @@ class Helicopter: SKNode {
         physicsBody?.categoryBitMask = PhysicsCategory.none
         physicsBody?.contactTestBitMask = PhysicsCategory.none
 
+        // Phase 1: Fall to the ground with spin
+        let groundY = GameConfig.groundLevel + 30
+        let fallDistance = position.y - groundY
+        let fallDuration: TimeInterval = max(Double(fallDistance / 300), 0.4)
+
+        // Smoke trail while falling
+        let smokeEmit = SKAction.repeat(SKAction.sequence([
+            SKAction.run { [weak self] in
+                guard let self else { return }
+                let puff = SKShapeNode(circleOfRadius: CGFloat.random(in: 4...8))
+                puff.fillColor = UIColor(white: 0.3, alpha: 0.6)
+                puff.strokeColor = .clear
+                puff.position = self.position
+                puff.zPosition = self.zPosition - 1
+                self.parent?.addChild(puff)
+                puff.run(SKAction.sequence([
+                    SKAction.group([
+                        SKAction.fadeOut(withDuration: 0.6),
+                        SKAction.scale(to: 3.0, duration: 0.6),
+                        SKAction.moveBy(x: CGFloat.random(in: -20...20), y: 30, duration: 0.6)
+                    ]),
+                    SKAction.removeFromParent()
+                ]))
+            },
+            SKAction.wait(forDuration: 0.05)
+        ]), count: Int(fallDuration / 0.05))
+
+        let spinDirection: CGFloat = facing == .left ? -1 : 1
+        let fall = SKAction.sequence([
+            SKAction.group([
+                SKAction.moveTo(y: groundY, duration: fallDuration),
+                SKAction.rotate(byAngle: spinDirection * .pi * 0.4, duration: fallDuration),
+                smokeEmit
+            ]),
+            // Phase 2: Impact — show crash sprites and explosion
+            SKAction.run { [weak self] in
+                guard let self else { return }
+                self.showCrashSequence()
+            }
+        ])
+
+        run(fall, withKey: "crash")
+    }
+
+    private func showCrashSequence() {
         let crashSize = CGSize(width: spriteSize.width * 1.3, height: spriteSize.height * 1.6)
+
+        // Reset rotation on both parent node (from fall spin) and body node
+        self.zRotation = 0
+        bodyNode.zRotation = 0
+        bodyNode.xScale = 1
 
         let showDamage0 = SKAction.run { [weak self] in
             guard let self else { return }
             self.bodyNode.texture = self.texDamaged[0]
             self.bodyNode.size = crashSize
-            self.bodyNode.xScale = 1
         }
         let showDamage1 = SKAction.run { [weak self] in
             guard let self else { return }
@@ -267,26 +319,39 @@ class Helicopter: SKNode {
             self.bodyNode.texture = self.texDamaged[2]
         }
 
+        // Explosion flash on impact
         let flash = SKSpriteNode(color: .orange, size: CGSize(width: 120, height: 120))
         flash.zPosition = -1
         addChild(flash)
-
         flash.run(SKAction.sequence([
-            SKAction.scale(to: 2.0, duration: 0.3),
+            SKAction.scale(to: 2.5, duration: 0.3),
             SKAction.fadeOut(withDuration: 0.5),
             SKAction.removeFromParent()
         ]))
 
-        bodyNode.zRotation = 0
+        // Screen shake effect via the parent
+        if let world = parent {
+            let shake = SKAction.sequence([
+                SKAction.moveBy(x: 8, y: -6, duration: 0.03),
+                SKAction.moveBy(x: -16, y: 12, duration: 0.03),
+                SKAction.moveBy(x: 12, y: -8, duration: 0.03),
+                SKAction.moveBy(x: -4, y: 2, duration: 0.03),
+            ])
+            world.run(shake)
+        }
+
         bodyNode.run(SKAction.sequence([
             showDamage0,
-            SKAction.wait(forDuration: 0.4),
-            showDamage1,
             SKAction.wait(forDuration: 0.5),
-            showDamage2,
+            showDamage1,
             SKAction.wait(forDuration: 0.6),
-            SKAction.fadeOut(withDuration: 0.8)
-        ]))
+            showDamage2,
+            SKAction.wait(forDuration: 0.8),
+            SKAction.fadeOut(withDuration: 1.0),
+            SKAction.run { [weak self] in
+                self?.onCrashComplete?()
+            }
+        ]), withKey: "crashSprites")
     }
 
     // MARK: - Landing / takeoff
@@ -328,15 +393,22 @@ class Helicopter: SKNode {
         transitionCooldown = 0
         alpha = 1.0
 
+        // Stop any in-flight crash animation and undo the spin it applied to this node.
+        removeAction(forKey: "crash")
+        removeAction(forKey: "invulnerability")
+        zRotation = 0
+        for child in children where child !== bodyNode {
+            child.removeFromParent()
+        }
+
+        bodyNode.removeAllActions()
         bodyNode.colorBlendFactor = 0
         bodyNode.alpha = 1.0
         bodyNode.zRotation = 0
         bodyNode.size = spriteSize
-        bodyNode.removeAllActions()
         currentTiltAngle = 0
         updateVisual()
 
-        removeAction(forKey: "invulnerability")
         setupPhysics()
     }
 }

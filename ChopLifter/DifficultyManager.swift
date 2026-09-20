@@ -6,6 +6,14 @@ class DifficultyManager {
     var rescueTrips: Int = 0
     var barracksOpenedCount: Int = 0
 
+    /// Danger the level starts at; later levels begin under more pressure.
+    private let baseDangerLevel: Int
+
+    init(level: Int = 1) {
+        baseDangerLevel = max(0, level - 1) * GameConfig.dangerPerLevel
+        dangerLevel = baseDangerLevel
+    }
+
     // MARK: - Computed Difficulty Properties
 
     /// Tank spawn interval: starts at 12s, decreases by 1s per danger level, min 4s.
@@ -51,7 +59,7 @@ class DifficultyManager {
     }
 
     func reset() {
-        dangerLevel = 0
+        dangerLevel = baseDangerLevel
         rescueTrips = 0
         barracksOpenedCount = 0
     }

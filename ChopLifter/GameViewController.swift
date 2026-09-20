@@ -19,7 +19,11 @@ class GameViewController: UIViewController {
         skView.showsNodeCount = true
         skView.ignoresSiblingOrder = true
 
-        let scene = MenuScene(size: GameConfig.sceneSize)
+        // Launch argument `-startLevel N` skips the menu and opens level N (handy for testing).
+        let startLevel = UserDefaults.standard.integer(forKey: "startLevel")
+        let scene: SKScene = startLevel > 0
+            ? GameScene(size: GameConfig.sceneSize, level: startLevel)
+            : MenuScene(size: GameConfig.sceneSize)
         scene.scaleMode = .aspectFit
         skView.presentScene(scene)
 
