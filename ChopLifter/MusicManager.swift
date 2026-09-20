@@ -27,6 +27,11 @@ final class MusicManager: NSObject, AVAudioPlayerDelegate {
 
     /// Scenes hook this to show a "now playing" toast whenever the track changes.
     var onTrackChanged: ((MusicTrack) -> Void)?
+    /// Scenes hook this to confirm a pause or resume requested by the player.
+    var onPauseChanged: ((Bool) -> Void)?
+
+    /// True while the player has paused the soundtrack. Skipping a track resumes it.
+    private(set) var isPausedByUser = false
 
     var currentTrack: MusicTrack { tracks[currentIndex] }
 
@@ -43,6 +48,7 @@ final class MusicManager: NSObject, AVAudioPlayerDelegate {
     }
 
     private var lastSkipTime: TimeInterval = 0
+    private var lastToggleTime: TimeInterval = 0
 
     func skipToNextTrack() {
         // A single keypress can arrive via both the key-command path and the scene; debounce it.
@@ -50,6 +56,23 @@ final class MusicManager: NSObject, AVAudioPlayerDelegate {
         guard now - lastSkipTime > 0.3 else { return }
         lastSkipTime = now
         play(index: (currentIndex + 1) % tracks.count)
+    }
+
+    /// Pauses the soundtrack, or resumes it where it left off.
+    func togglePaused() {
+        let now = CACurrentMediaTime()
+        guard now - lastToggleTime > 0.3 else { return }
+        lastToggleTime = now
+
+        isPausedByUser.toggle()
+        if isPausedByUser {
+            player?.pause()
+        } else if let player {
+            player.play()
+        } else {
+            play(index: currentIndex)
+        }
+        onPauseChanged?(isPausedByUser)
     }
 
     private func play(index: Int) {
@@ -73,6 +96,10 @@ final class MusicManager: NSObject, AVAudioPlayerDelegate {
             player = newPlayer
             currentIndex = index
             newPlayer.play()
+            if isPausedByUser {
+                isPausedByUser = false
+                onPauseChanged?(false)
+            }
             onTrackChanged?(track)
         } catch {
             assertionFailure("Failed to load soundtrack: \(error)")
@@ -82,6 +109,7 @@ final class MusicManager: NSObject, AVAudioPlayerDelegate {
     // MARK: - AVAudioPlayerDelegate
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        guard !isPausedByUser else { return }
         skipToNextTrack()
     }
 }

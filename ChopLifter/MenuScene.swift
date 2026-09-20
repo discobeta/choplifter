@@ -1,9 +1,9 @@
 import SpriteKit
-import GameController
 
-class MenuScene: SKScene {
+class MenuScene: SKScene, MenuNavigable {
 
     private var isTransitioning = false
+    private var controls: MenuControls?
 
     // Backdrop pans slowly across the world so the parallax layers drift.
     private var background: BackgroundNode!
@@ -30,7 +30,7 @@ class MenuScene: SKScene {
     override func didMove(to view: SKView) {
         backgroundColor = theme.skyTop
         physicsWorld.gravity = .zero
-        bindControllerTrackSkip()
+        controls = MenuControls(scene: self)
 
         setupBackdrop()
         setupGround()
@@ -41,6 +41,25 @@ class MenuScene: SKScene {
         setupPressToStart()
         setupControlsPanel()
         setupNowPlaying()
+        setupPilotBadge()
+    }
+
+    // MARK: - Pilot badge
+
+    /// Who is signed in, with their rank, so the title screen greets the returning pilot.
+    private func setupPilotBadge() {
+        guard let profile = ProfileStore.shared.current else { return }
+        let badge = SKNode()
+        badge.position = CGPoint(x: 40, y: size.height - 40)
+        badge.zPosition = 10
+        addChild(badge)
+
+        let avatar = MenuStyle.label(profile.avatar, font: MenuStyle.bodyFont, size: 30, color: .white, align: .left)
+        badge.addChild(avatar)
+        let text = MenuStyle.label("\(profile.name.uppercased())  ·  \(profile.rank.title.uppercased())",
+                                   font: MenuStyle.monoFont, size: 22, color: MenuStyle.cream, align: .left)
+        text.position = CGPoint(x: 44, y: 0)
+        badge.addChild(text)
     }
 
     override func update(_ currentTime: TimeInterval) {
@@ -423,10 +442,22 @@ class MenuScene: SKScene {
         MusicManager.shared.onTrackChanged = { [weak self] track in
             self?.updateNowPlaying(track)
         }
+        MusicManager.shared.onPauseChanged = { [weak self] paused in
+            guard let self else { return }
+            if paused {
+                self.setNowPlayingText("♪ MUSIC PAUSED   (hold PLAY / X, or M: resume)")
+            } else {
+                self.updateNowPlaying(MusicManager.shared.currentTrack)
+            }
+        }
     }
 
     private func updateNowPlaying(_ track: MusicTrack) {
-        nowPlayingLabel.text = "♪ \(track.title.uppercased())   (PLAY / N / X: next track)"
+        setNowPlayingText("♪ \(track.title.uppercased())   (PLAY / N / X: next  ·  hold / M: pause)")
+    }
+
+    private func setNowPlayingText(_ text: String) {
+        nowPlayingLabel.text = text
         nowPlayingLabel.removeAllActions()
         nowPlayingLabel.alpha = 0
         nowPlayingLabel.run(SKAction.fadeAlpha(to: 1, duration: 0.5))
@@ -443,6 +474,10 @@ class MenuScene: SKScene {
         for press in presses {
             if press.key?.charactersIgnoringModifiers.lowercased() == "n" {
                 MusicManager.shared.skipToNextTrack()
+                return
+            }
+            if press.key?.charactersIgnoringModifiers.lowercased() == "m" {
+                MusicManager.shared.togglePaused()
                 return
             }
             if isStartKeyPress(press) {
@@ -463,35 +498,6 @@ class MenuScene: SKScene {
         }
     }
 
-    // MARK: - Controller
-
-    /// Play/Pause on the Siri Remote and X on a gamepad skip tracks here, as they do in play.
-    /// GameScene's InputManager rebinds these buttons when a mission starts.
-    private func bindControllerTrackSkip() {
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(controllerDidConnect), name: .GCControllerDidConnect, object: nil
-        )
-        for controller in GCController.controllers() {
-            bindTrackSkip(on: controller)
-        }
-    }
-
-    @objc private func controllerDidConnect(_ notification: Notification) {
-        guard let controller = notification.object as? GCController else { return }
-        bindTrackSkip(on: controller)
-    }
-
-    private func bindTrackSkip(on controller: GCController) {
-        let skip: GCControllerButtonValueChangedHandler = { _, _, pressed in
-            if pressed { MusicManager.shared.skipToNextTrack() }
-        }
-        controller.extendedGamepad?.buttonX.pressedChangedHandler = skip
-        controller.microGamepad?.buttonX.pressedChangedHandler = skip
-    }
-
-    override func willMove(from view: SKView) {
-        NotificationCenter.default.removeObserver(self)
-    }
 
     // MARK: - Scene Transition
 
@@ -499,13 +505,25 @@ class MenuScene: SKScene {
         startGame()
     }
 
+    /// Continues to the pilot roster; the mission itself starts from the level board.
     private func startGame() {
         guard !isTransitioning else { return }
         isTransitioning = true
 
-        let gameScene = GameScene(size: GameConfig.sceneSize, level: 1)
-        gameScene.scaleMode = .aspectFit
-        view?.presentScene(gameScene, transition: SKTransition.fade(with: .black, duration: 1.0))
+        let scene = ProfileScene(size: GameConfig.sceneSize)
+        scene.scaleMode = .aspectFit
+        view?.presentScene(scene, transition: SKTransition.push(with: .left, duration: 0.5))
+    }
+
+    // MARK: - MenuNavigable
+
+    func menuNavigate(_ direction: MenuDirection) {}
+    func menuSelect() { startGame() }
+    /// Back on the title screen falls through to tvOS and leaves the app.
+    func menuBack() -> Bool { false }
+
+    override func willMove(from view: SKView) {
+        controls?.detach()
     }
 
     private func isStartKeyPress(_ press: UIPress) -> Bool {

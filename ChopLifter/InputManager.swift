@@ -111,10 +111,11 @@ class InputManager {
             if pressed { self?.delegate?.inputBoost() }
         }
 
-        // Button X -> next music track
-        gamepad.buttonX.pressedChangedHandler = { [weak self] _, _, pressed in
-            if pressed { self?.delegate?.inputNextTrack() }
-        }
+        // Button X -> tap: next music track, hold: pause / resume music
+        InputManager.bindTapOrHold(gamepad.buttonX,
+            onTap: { [weak self] in self?.delegate?.inputNextTrack() },
+            onHold: { [weak self] in self?.delegate?.inputToggleMusic() }
+        )
 
         // Menu button -> pause
         gamepad.buttonMenu.pressedChangedHandler = { [weak self] _, _, pressed in
@@ -129,13 +130,15 @@ class InputManager {
     //                             Top = up, bottom = down, left/right = horizontal steering.
     //   Release pad             = no direct input; helicopter descends via gravity.
     //   Click pad (press down)  = fire weapon.
-    //   Play/Pause button       = next music track.
+    //   Play/Pause tap / hold   = next music track / pause and resume music.
     //   Double swipe            = boost toward the swiped direction (UIKit gesture in GameScene).
     //   Facing follows the direction of travel, so the remote needs no aim button.
-    //   Menu button             = pause game (also delivered as a UIPress; see GameViewController).
+    //   Menu button             = pause menu (also delivered as a UIPress; see GameViewController).
 
     private func configureMicroGamepad(_ gamepad: GCMicroGamepad) {
-        gamepad.allowsRotation = true
+        // Never let tvOS rotate the touch-surface axes to the remote's physical orientation:
+        // when the remote is tilted, lying flat or picked up backwards that flips left and right.
+        gamepad.allowsRotation = false
         gamepad.reportsAbsoluteDpadValues = true
 
         // Touch surface position -> direct movement.
@@ -164,14 +167,44 @@ class InputManager {
             }
         }
 
-        // Play/Pause -> next music track
-        gamepad.buttonX.pressedChangedHandler = { [weak self] _, _, pressed in
-            if pressed { self?.delegate?.inputNextTrack() }
-        }
+        // Play/Pause -> tap: next music track, hold: pause / resume music
+        InputManager.bindTapOrHold(gamepad.buttonX,
+            onTap: { [weak self] in self?.delegate?.inputNextTrack() },
+            onHold: { [weak self] in self?.delegate?.inputToggleMusic() }
+        )
 
         // Menu button -> pause
         gamepad.buttonMenu.pressedChangedHandler = { [weak self] _, _, pressed in
             if pressed { self?.delegate?.inputPause() }
+        }
+    }
+
+    // MARK: - Tap / Hold
+
+    /// Gives one button two actions: `onTap` fires on release after a short press, `onHold`
+    /// fires once the button has been down for `holdDuration` (and the release is then ignored).
+    static func bindTapOrHold(
+        _ button: GCControllerButtonInput,
+        holdDuration: TimeInterval = 0.45,
+        onTap: @escaping () -> Void,
+        onHold: @escaping () -> Void
+    ) {
+        var holdWork: DispatchWorkItem?
+        var holdFired = false
+        button.pressedChangedHandler = { _, _, pressed in
+            if pressed {
+                holdFired = false
+                let work = DispatchWorkItem {
+                    holdFired = true
+                    onHold()
+                }
+                holdWork = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + holdDuration, execute: work)
+            } else {
+                holdWork?.cancel()
+                holdWork = nil
+                if !holdFired { onTap() }
+            }
         }
     }
 

@@ -1,7 +1,7 @@
 import SpriteKit
 import GameController
 
-class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
+class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable {
 
     // MARK: - Game Object References
 
@@ -40,6 +40,10 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
 
     var lives = GameConfig.playerLives
     var score = 0
+    /// Lives when this level began; finishing with the same number is a flawless run.
+    var livesAtStart = GameConfig.playerLives
+    /// Badges earned during this level, shown again on the results screen.
+    var earnedBadgesThisGame: [Badge] = []
     var totalRescued = 0
     var totalDead = 0
     var gameOver = false
@@ -53,6 +57,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         self.level = max(1, level)
         self.score = score
         self.lives = lives
+        self.livesAtStart = lives
         self.carriedRescued = carriedRescued
         self.carriedDead = carriedDead
     }
@@ -143,6 +148,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         MusicManager.shared.onTrackChanged = { [weak self] track in
             self?.hud.showNowPlaying(track.title)
         }
+        MusicManager.shared.onPauseChanged = { [weak self] paused in
+            self?.hud.showMusicNotice(paused ? "♪ MUSIC PAUSED" : "♪ MUSIC RESUMED")
+        }
 
         showLevelIntro()
     }
@@ -195,7 +203,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesEnded(touches, with: event)
 
-        guard !gameOver else { return }
+        guard !gameOver, !isGamePaused else { return }
         guard touches.contains(where: { $0.tapCount >= 2 }) else { return }
         dropPlayerBomb()
     }
@@ -227,7 +235,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
     }
 
     @objc private func handleSwipe(_ recognizer: UISwipeGestureRecognizer) {
-        guard !gameOver, !isPaused else { return }
+        guard !gameOver, !isGamePaused else { return }
         let now = CACurrentMediaTime()
         if recognizer.direction == lastSwipeDirection, now - lastSwipeTime <= doubleSwipeWindow {
             lastSwipeDirection = nil
@@ -410,6 +418,12 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
 
         // Calculate delta time
         if lastUpdateTime == 0 { lastUpdateTime = currentTime }
+        if isGamePaused {
+            // The world is frozen; only the pause menu listens to the stick / touch surface.
+            lastUpdateTime = currentTime
+            updatePauseMenuInput()
+            return
+        }
         let deltaTime = min(currentTime - lastUpdateTime, 1.0 / 30.0) // Cap at ~30fps worth
         lastUpdateTime = currentTime
 
@@ -557,6 +571,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
             totalRescued += count
             score += count * GameConfig.scorePerHostageRescued
             difficultyManager.onHostagesDelivered()
+            report(.hostagesDelivered(count))
 
             // Mark hostages as rescued
             for hostage in hostages where hostage.state == .onboard {
@@ -1067,8 +1082,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         lives -= 1
 
         // Kill any passengers onboard
-        let lostPassengers = helicopter.passengers
-        totalDead += lostPassengers
+        hostagesLost(helicopter.passengers)
 
         // Explosion effect
         spawnExplosion(at: helicopter.position)
@@ -1086,8 +1100,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
     private func ditchHelicopter() {
         guard helicopter.state != .destroyed else { return }
         lives -= 1
-        totalDead += helicopter.passengers
+        hostagesLost(helicopter.passengers)
         helicopter.crashIntoWater()
+        report(.ditched)
 
         if lives > 0 {
             hud.showMessage("DITCHED IN THE SEA! LIVES: \(lives)", duration: 3.0)
@@ -1137,10 +1152,17 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
 
     // MARK: - Game End
 
+    /// Rank the pilot held before this mission and after it, when they differ.
+    private var pendingPromotion: NavyRank?
+
     func endGame(won: Bool) {
         guard !gameOver else { return }
         gameOver = true
         missionWon = won
+
+        if won {
+            recordMissionComplete()
+        }
 
         if won && level < GameConfig.totalLevels {
             advanceToNextLevel()
@@ -1154,17 +1176,69 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
             SKAction.wait(forDuration: 2.5),
             SKAction.run { [weak self] in
                 guard let self = self else { return }
-                let scene = GameOverScene(size: GameConfig.sceneSize)
-                scene.finalScore = self.score
-                scene.rescued = self.carriedRescued + self.totalRescued
-                scene.totalHostages = self.totalHostages * self.level
-                scene.dead = self.carriedDead + self.totalDead
-                scene.won = won
-                scene.level = self.level
-                scene.scaleMode = .aspectFit
-                self.view?.presentScene(scene, transition: SKTransition.crossFade(withDuration: 1.5))
+                self.presentAfterMission(transition: SKTransition.crossFade(withDuration: 1.5)) {
+                    let scene = GameOverScene(size: GameConfig.sceneSize)
+                    scene.finalScore = self.score
+                    scene.rescued = self.carriedRescued + self.totalRescued
+                    scene.totalHostages = self.totalHostages * self.level
+                    scene.dead = self.carriedDead + self.totalDead
+                    scene.won = won
+                    scene.level = self.level
+                    scene.earnedBadges = self.earnedBadgesThisGame
+                    return scene
+                }
             }
         ]))
+    }
+
+    /// Saves the win to the signed-in pilot and notes a promotion for the hand-off screen.
+    private func recordMissionComplete() {
+        guard let change = ProfileStore.shared.recordMissionComplete(level: level, score: score, rescued: totalRescued) else { return }
+        report(.levelCompleted(level: level, cleanSweep: totalDead == 0, flawless: lives == livesAtStart))
+        if change.after > change.before {
+            pendingPromotion = NavyRank.all[change.after]
+        }
+    }
+
+    // MARK: - Badges
+
+    /// Forwards a notable event to the pilot's record and announces any badge it earned.
+    private func report(_ event: GameEvent) {
+        for badge in ProfileStore.shared.record(event) {
+            earnedBadgesThisGame.append(badge)
+            hud.showBadge(badge)
+        }
+    }
+
+    /// Bookkeeping for a hostage death, whatever caused it.
+    private func hostagesLost(_ count: Int) {
+        guard count > 0 else { return }
+        totalDead += count
+        report(.hostagesKilled(count))
+    }
+
+    /// Bookkeeping for a tank or boat the player killed.
+    private func enemyVehicleDestroyed(_ tank: Tank, byBomb: Bool) {
+        score += GameConfig.scorePerTankKill
+        report(tank is Boat ? .shipSunk : .tankDestroyed)
+        if byBomb { report(.bombKill) }
+    }
+
+    /// Shows the promotion ceremony first when one is due, then whatever comes next.
+    private func presentAfterMission(transition: SKTransition, next: @escaping () -> SKScene) {
+        guard let view else { return }
+        let present = { [weak view] in
+            guard let view else { return }
+            let scene = next()
+            scene.scaleMode = .aspectFit
+            view.presentScene(scene, transition: transition)
+        }
+        if let rank = pendingPromotion, let profile = ProfileStore.shared.current {
+            let ceremony = PromotionScene(size: GameConfig.sceneSize, profile: profile, rank: rank, onContinue: present)
+            view.presentScene(ceremony, transition: SKTransition.fade(with: .black, duration: 1.0))
+        } else {
+            present()
+        }
     }
 
     /// Mission cleared with levels remaining: carry score and lives into the next backdrop.
@@ -1177,16 +1251,16 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
             SKAction.wait(forDuration: 3.0),
             SKAction.run { [weak self] in
                 guard let self = self else { return }
-                let scene = GameScene(
-                    size: GameConfig.sceneSize,
-                    level: nextLevel,
-                    score: self.score,
-                    lives: self.lives,
-                    carriedRescued: self.carriedRescued + self.totalRescued,
-                    carriedDead: self.carriedDead + self.totalDead
-                )
-                scene.scaleMode = .aspectFit
-                self.view?.presentScene(scene, transition: SKTransition.fade(with: .black, duration: 1.5))
+                self.presentAfterMission(transition: SKTransition.fade(with: .black, duration: 1.5)) {
+                    GameScene(
+                        size: GameConfig.sceneSize,
+                        level: nextLevel,
+                        score: self.score,
+                        lives: self.lives,
+                        carriedRescued: self.carriedRescued + self.totalRescued,
+                        carriedDead: self.carriedDead + self.totalDead
+                    )
+                }
             }
         ]))
     }
@@ -1298,7 +1372,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         guard let tankNode = tank as? Tank else { return }
 
         if tankNode.takeDamage() {
-            score += GameConfig.scorePerTankKill
+            enemyVehicleDestroyed(tankNode, byBomb: false)
         }
     }
 
@@ -1308,6 +1382,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
 
         if jetNode.takeDamage() {
             score += GameConfig.scorePerJetKill
+            report(.jetDowned)
         }
     }
 
@@ -1317,7 +1392,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         guard hostageNode.state != .dead && hostageNode.state != .onboard && hostageNode.state != .rescued else { return }
 
         hostageNode.kill()
-        totalDead += 1
+        hostagesLost(1)
         hud.showMessage("HOSTAGE KILLED!", duration: 2.0)
     }
 
@@ -1336,7 +1411,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
         guard hostageNode.state != .dead && hostageNode.state != .onboard && hostageNode.state != .rescued else { return }
 
         hostageNode.kill()
-        totalDead += 1
+        hostagesLost(1)
     }
 
     private func handlePlayerBombImpact(bomb: SKNode?, contactPoint: CGPoint, hitWater: Bool = false) {
@@ -1364,7 +1439,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
             guard tank.parent != nil else { continue }
             if hypot(tank.position.x - point.x, tank.position.y - point.y) <= blastRadius {
                 if tank.takeDamage() {
-                    score += GameConfig.scorePerTankKill
+                    enemyVehicleDestroyed(tank, byBomb: true)
                 }
             }
         }
@@ -1388,7 +1463,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
             guard hostage.state != .dead && hostage.state != .onboard && hostage.state != .rescued else { continue }
             if hypot(hostage.position.x - point.x, hostage.position.y - point.y) <= blastRadius {
                 hostage.kill()
-                totalDead += 1
+                hostagesLost(1)
             }
         }
     }
@@ -1401,6 +1476,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
     }
 
     func inputFire() {
+        guard !isGamePaused else { return }
         isFiring = true
         helicopter.setFiring(true)
     }
@@ -1411,20 +1487,180 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate {
     }
 
     func inputFacingChanged(_ direction: FacingDirection) {
+        guard !isGamePaused else { return }
         helicopter.setFacing(direction)
     }
 
     func inputPause() {
-        isPaused = !isPaused
+        guard !gameOver else { return }
+        setPaused(!isGamePaused)
     }
 
+    // MARK: - Pause Menu
+
+    private(set) var isGamePaused = false
+    private var pauseOverlay: SKNode?
+    private var pauseOptionLabels: [SKLabelNode] = []
+    private var pauseHighlight: SKShapeNode?
+    private var pauseSelection = 0
+    private var pauseStartedAt: TimeInterval = 0
+    private var pauseStickLatched = false
+
+    var menuNavigationActive: Bool { isGamePaused }
+
+    /// Freezes the world (actions and physics) under a menu, or thaws it and shifts every
+    /// timestamp forward by the time spent paused so nothing fires the instant play resumes.
+    private func setPaused(_ paused: Bool) {
+        guard paused != isGamePaused else { return }
+        isGamePaused = paused
+        worldNode.isPaused = paused
+        physicsWorld.speed = paused ? 0 : 1
+
+        if paused {
+            pauseStartedAt = lastUpdateTime
+            isFiring = false
+            helicopter.setFiring(false)
+            showPauseOverlay()
+        } else {
+            shiftTimers(by: lastUpdateTime - pauseStartedAt)
+            hidePauseOverlay()
+        }
+    }
+
+    private func shiftTimers(by interval: TimeInterval) {
+        guard interval > 0 else { return }
+        func shift(_ stamp: inout TimeInterval) { if stamp != 0 { stamp += interval } }
+        shift(&lastTankSpawnTime)
+        shift(&lastJetSpawnTime)
+        shift(&lastMissileLaunchTime)
+        shift(&lastAirMissileLaunchTime)
+        shift(&lastFireTime)
+        shift(&lastBombTime)
+        shift(&lastWaterWarningTime)
+        for tank in tanks { shift(&tank.lastFireTime) }
+    }
+
+    private var pauseQuitTitle: String {
+        ProfileStore.shared.current != nil ? "QUIT TO MISSION BOARD" : "QUIT TO TITLE"
+    }
+
+    private func showPauseOverlay() {
+        let overlay = SKNode()
+        overlay.zPosition = 1400
+        cameraNode.addChild(overlay)
+        pauseOverlay = overlay
+
+        let dim = SKSpriteNode(color: UIColor(red: 0.01, green: 0.01, blue: 0.04, alpha: 0.66), size: size)
+        overlay.addChild(dim)
+
+        let title = MenuStyle.label("PAUSED", font: MenuStyle.titleFont, size: 110, color: MenuStyle.gold)
+        title.position = CGPoint(x: 0, y: 150)
+        overlay.addChild(title)
+
+        pauseOptionLabels = []
+        for (index, text) in ["RESUME", pauseQuitTitle].enumerated() {
+            let label = MenuStyle.label(text, font: MenuStyle.titleFont, size: 48, color: .white)
+            label.position = CGPoint(x: 0, y: 10 - CGFloat(index) * 84)
+            overlay.addChild(label)
+            pauseOptionLabels.append(label)
+        }
+
+        let highlight = SKShapeNode(rectOf: CGSize(width: 640, height: 68), cornerRadius: 14)
+        highlight.fillColor = UIColor(white: 1, alpha: 0.08)
+        highlight.strokeColor = MenuStyle.gold
+        highlight.lineWidth = 3
+        highlight.run(SKAction.repeatForever(SKAction.sequence([
+            SKAction.fadeAlpha(to: 0.55, duration: 0.6),
+            SKAction.fadeAlpha(to: 1.0, duration: 0.6)
+        ])))
+        overlay.addChild(highlight)
+        pauseHighlight = highlight
+
+        let hint = MenuStyle.label("SWIPE / STICK: CHOOSE   ·   CLICK / A: SELECT   ·   MENU / P: RESUME",
+                                   font: MenuStyle.monoFont, size: 24, color: MenuStyle.dim)
+        hint.position = CGPoint(x: 0, y: -190)
+        overlay.addChild(hint)
+
+        pauseSelection = 0
+        pauseStickLatched = true   // ignore whatever the stick / finger is doing at the moment of pausing
+        updatePauseHighlight()
+    }
+
+    private func hidePauseOverlay() {
+        pauseOverlay?.removeFromParent()
+        pauseOverlay = nil
+        pauseOptionLabels = []
+        pauseHighlight = nil
+    }
+
+    private func updatePauseHighlight() {
+        guard !pauseOptionLabels.isEmpty else { return }
+        pauseSelection = max(0, min(pauseSelection, pauseOptionLabels.count - 1))
+        pauseHighlight?.position = pauseOptionLabels[pauseSelection].position
+        for (index, label) in pauseOptionLabels.enumerated() {
+            label.fontColor = index == pauseSelection ? MenuStyle.gold : .white
+        }
+    }
+
+    /// Thumbstick or touch-surface position steps the selection once per deflection.
+    private func updatePauseMenuInput() {
+        let (_, y) = inputManager.pollMovement()
+        if abs(y) < 0.3 {
+            pauseStickLatched = false
+            return
+        }
+        guard abs(y) > 0.6, !pauseStickLatched else { return }
+        pauseStickLatched = true
+        menuNavigate(y > 0 ? .up : .down)
+    }
+
+    /// Abandons the mission: nothing is recorded for the pilot.
+    private func quitToMenu() {
+        gameOver = true
+        setPaused(false)
+        let scene: SKScene = ProfileStore.shared.current != nil
+            ? LevelSelectScene(size: GameConfig.sceneSize)
+            : MenuScene(size: GameConfig.sceneSize)
+        scene.scaleMode = .aspectFit
+        view?.presentScene(scene, transition: SKTransition.fade(with: .black, duration: 0.8))
+    }
+
+    // MARK: MenuNavigable (only while paused)
+
+    func menuNavigate(_ direction: MenuDirection) {
+        guard isGamePaused else { return }
+        switch direction {
+        case .up: pauseSelection -= 1
+        case .down: pauseSelection += 1
+        default: return
+        }
+        updatePauseHighlight()
+    }
+
+    func menuSelect() {
+        guard isGamePaused else { return }
+        if pauseSelection == 0 {
+            setPaused(false)
+        } else {
+            quitToMenu()
+        }
+    }
+
+    /// The Menu button toggles pause through the GameController path; the matching UIPress is
+    /// swallowed here so it does not toggle a second time.
+    func menuBack() -> Bool { true }
+
     func inputBoost() {
-        guard !gameOver else { return }
+        guard !gameOver, !isGamePaused else { return }
         helicopter.tryBoost()
     }
 
     func inputNextTrack() {
         MusicManager.shared.skipToNextTrack()
+    }
+
+    func inputToggleMusic() {
+        MusicManager.shared.togglePaused()
     }
 
     private func dropPlayerBomb() {

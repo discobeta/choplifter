@@ -28,6 +28,13 @@
 		AA0000000000000000000301B1 /* Island.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000301 /* Island.swift */; };
 		AA0000000000000000000302B1 /* Boat.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000302 /* Boat.swift */; };
 		AA0000000000000000000303B1 /* Warship.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000303 /* Warship.swift */; };
+		AA0000000000000000000304B1 /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000304 /* Profile.swift */; };
+		AA0000000000000000000305B1 /* MenuInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000305 /* MenuInput.swift */; };
+		AA0000000000000000000306B1 /* RankInsigniaNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000306 /* RankInsigniaNode.swift */; };
+		AA0000000000000000000307B1 /* PromotionScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000307 /* PromotionScene.swift */; };
+		AA0000000000000000000308B1 /* ProfileScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000308 /* ProfileScene.swift */; };
+		AA0000000000000000000309B1 /* LevelSelectScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000309 /* LevelSelectScene.swift */; };
+		AA0000000000000000000310B1 /* Badges.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000310 /* Badges.swift */; };
 		AA0000000000000000000CB1 /* Base.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000C /* Base.swift */; };
 		AA0000000000000000000DB1 /* Bullet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000D /* Bullet.swift */; };
 		AA0000000000000000000EB1 /* MenuScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000E /* MenuScene.swift */; };
@@ -56,6 +63,13 @@
 		AA0000000000000000000301 /* Island.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Island.swift; sourceTree = "<group>"; };
 		AA0000000000000000000302 /* Boat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Boat.swift; sourceTree = "<group>"; };
 		AA0000000000000000000303 /* Warship.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Warship.swift; sourceTree = "<group>"; };
+		AA0000000000000000000304 /* Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Profile.swift; sourceTree = "<group>"; };
+		AA0000000000000000000305 /* MenuInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuInput.swift; sourceTree = "<group>"; };
+		AA0000000000000000000306 /* RankInsigniaNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RankInsigniaNode.swift; sourceTree = "<group>"; };
+		AA0000000000000000000307 /* PromotionScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromotionScene.swift; sourceTree = "<group>"; };
+		AA0000000000000000000308 /* ProfileScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileScene.swift; sourceTree = "<group>"; };
+		AA0000000000000000000309 /* LevelSelectScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LevelSelectScene.swift; sourceTree = "<group>"; };
+		AA0000000000000000000310 /* Badges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Badges.swift; sourceTree = "<group>"; };
 		AA000000000000000000000C /* Base.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Base.swift; sourceTree = "<group>"; };
 		AA000000000000000000000D /* Bullet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bullet.swift; sourceTree = "<group>"; };
 		AA000000000000000000000E /* MenuScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuScene.swift; sourceTree = "<group>"; };
@@ -114,6 +128,13 @@
 				AA0000000000000000000301 /* Island.swift */,
 				AA0000000000000000000302 /* Boat.swift */,
 				AA0000000000000000000303 /* Warship.swift */,
+				AA0000000000000000000304 /* Profile.swift */,
+				AA0000000000000000000305 /* MenuInput.swift */,
+				AA0000000000000000000306 /* RankInsigniaNode.swift */,
+				AA0000000000000000000307 /* PromotionScene.swift */,
+				AA0000000000000000000308 /* ProfileScene.swift */,
+				AA0000000000000000000309 /* LevelSelectScene.swift */,
+				AA0000000000000000000310 /* Badges.swift */,
 				AA000000000000000000000C /* Base.swift */,
 				AA000000000000000000000D /* Bullet.swift */,
 				AA000000000000000000000E /* MenuScene.swift */,
@@ -236,6 +257,13 @@
 				AA0000000000000000000301B1 /* Island.swift in Sources */,
 				AA0000000000000000000302B1 /* Boat.swift in Sources */,
 				AA0000000000000000000303B1 /* Warship.swift in Sources */,
+				AA0000000000000000000304B1 /* Profile.swift in Sources */,
+				AA0000000000000000000305B1 /* MenuInput.swift in Sources */,
+				AA0000000000000000000306B1 /* RankInsigniaNode.swift in Sources */,
+				AA0000000000000000000307B1 /* PromotionScene.swift in Sources */,
+				AA0000000000000000000308B1 /* ProfileScene.swift in Sources */,
+				AA0000000000000000000309B1 /* LevelSelectScene.swift in Sources */,
+				AA0000000000000000000310B1 /* Badges.swift in Sources */,
 				AA00000000000000000015B1 /* LevelTheme.swift in Sources */,
 				AA00000000000000000016B1 /* Rotor.swift in Sources */,
 				AA00000000000000000017B1 /* Effects.swift in Sources */,
@@ -382,6 +410,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				PRODUCT_BUNDLE_IDENTIFIER = com.choplifter.game;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -404,6 +433,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				PRODUCT_BUNDLE_IDENTIFIER = com.choplifter.game;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

@@ -52,6 +52,7 @@ class GameViewController: UIViewController {
             UIKeyCommand(input: "f", modifierFlags: [], action: #selector(faceForward)),
             UIKeyCommand(input: "b", modifierFlags: [], action: #selector(boost)),
             UIKeyCommand(input: "n", modifierFlags: [], action: #selector(nextTrack)),
+            UIKeyCommand(input: "m", modifierFlags: [], action: #selector(toggleMusic)),
             UIKeyCommand(input: "p", modifierFlags: [], action: #selector(togglePause)),
             UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(menuAction))
         ]
@@ -60,34 +61,40 @@ class GameViewController: UIViewController {
     @objc private func primaryActionKeyDown() {
         guard let scene = currentScene else { return }
 
-        switch scene {
-        case let menu as MenuScene:
-            menu.handlePrimaryAction()
-        case let game as GameScene:
+        if let menu = scene as? MenuNavigable, menu.menuNavigationActive {
+            menu.menuSelect()
+        } else if let game = scene as? GameScene {
             game.keyboardSetFire(true)
-        case let gameOver as GameOverScene:
-            gameOver.handlePrimaryAction()
-        default:
-            break
         }
     }
 
+    /// Keyboard arrows and WASD drive menus as well as the chopper.
+    private func keyboardDirection(_ direction: MenuDirection) -> Bool {
+        guard let menu = currentScene as? MenuNavigable, menu.menuNavigationActive else { return false }
+        menu.menuNavigate(direction)
+        return true
+    }
+
     @objc private func moveUp() {
+        if keyboardDirection(.up) { return }
         guard let game = currentScene as? GameScene else { return }
         game.keyboardMove(x: game.keyboardInputX, y: 1)
     }
 
     @objc private func moveDown() {
+        if keyboardDirection(.down) { return }
         guard let game = currentScene as? GameScene else { return }
         game.keyboardMove(x: game.keyboardInputX, y: -1)
     }
 
     @objc private func moveLeft() {
+        if keyboardDirection(.left) { return }
         guard let game = currentScene as? GameScene else { return }
         game.keyboardMove(x: -1, y: game.keyboardInputY)
     }
 
     @objc private func moveRight() {
+        if keyboardDirection(.right) { return }
         guard let game = currentScene as? GameScene else { return }
         game.keyboardMove(x: 1, y: game.keyboardInputY)
     }
@@ -112,12 +119,60 @@ class GameViewController: UIViewController {
         MusicManager.shared.skipToNextTrack()
     }
 
+    @objc private func toggleMusic() {
+        MusicManager.shared.togglePaused()
+    }
+
     @objc private func togglePause() {
         (currentScene as? GameScene)?.inputPause()
     }
 
     @objc private func menuAction() {
-        (currentScene as? GameOverScene)?.handleMenuAction()
+        if let game = currentScene as? GameScene {
+            game.inputPause()   // Escape opens and closes the pause menu
+            return
+        }
+        _ = (currentScene as? MenuNavigable)?.menuBack()
+    }
+
+    // MARK: - Menu press routing
+
+    /// Remote and game-controller presses for menu screens. Swipes and the dpad arrive as
+    /// arrow presses, click and A as select, Back and B as menu. Keyboard presses are left to
+    /// the key commands so a key never fires twice.
+    private func handleMenuNavigationPress(_ press: UIPress) -> Bool {
+        guard press.key == nil, let menu = currentScene as? MenuNavigable, menu.menuNavigationActive else { return false }
+        switch press.type {
+        case .upArrow:    menu.menuNavigate(.up)
+        case .downArrow:  menu.menuNavigate(.down)
+        case .leftArrow:  menu.menuNavigate(.left)
+        case .rightArrow: menu.menuNavigate(.right)
+        case .select:     menu.menuSelect()
+        case .menu:       return menu.menuBack()
+        case .playPause:  break   // soundtrack tap/hold is bound through GameController
+        default:          return false
+        }
+        return true
+    }
+
+    // MARK: - Pilot name entry
+
+    /// Asks for a call sign with the system keyboard. Completion gets nil when cancelled.
+    func promptForPilotName(completion: @escaping (String?) -> Void) {
+        let alert = UIAlertController(title: "NEW PILOT", message: "Enter your call sign", preferredStyle: .alert)
+        alert.addTextField { field in
+            field.placeholder = "Call sign"
+            field.autocapitalizationType = .allCharacters
+        }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in
+            self?.becomeFirstResponder()
+            completion(nil)
+        })
+        alert.addAction(UIAlertAction(title: "Enlist", style: .default) { [weak self, weak alert] _ in
+            self?.becomeFirstResponder()
+            completion(alert?.textFields?.first?.text ?? "")
+        })
+        present(alert, animated: true)
     }
 
     /// tvOS delivers a "Menu" UIPress for the Siri Remote's Back button, a game controller's
@@ -129,11 +184,6 @@ class GameViewController: UIViewController {
     /// see the individual buttons. On the game-over screen it returns to the title. Only the
     /// title screen lets it through so Back still exits the app.
     private func handleMenuPress(_ press: UIPress) -> Bool {
-        // Play/Pause on the title screen skips the soundtrack, as it does in play.
-        if press.type == .playPause, currentScene is MenuScene {
-            MusicManager.shared.skipToNextTrack()
-            return true
-        }
         guard press.type == .menu else { return false }
         if currentScene is GameScene {
             return true
@@ -146,7 +196,7 @@ class GameViewController: UIViewController {
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        let unhandled = presses.filter { !handleMenuPress($0) }
+        let unhandled = presses.filter { !handleMenuNavigationPress($0) && !handleMenuPress($0) }
         if !unhandled.isEmpty {
             super.pressesBegan(unhandled, with: event)
         }
@@ -174,7 +224,7 @@ class GameViewController: UIViewController {
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        let unhandled = presses.filter { $0.type != .menu || !(currentScene is GameScene || currentScene is GameOverScene) }
+        let unhandled = presses.filter { $0.type != .menu || !(currentScene is GameScene || currentScene is MenuNavigable) }
         if !unhandled.isEmpty {
             super.pressesEnded(unhandled, with: event)
         }

@@ -179,4 +179,5 @@ protocol InputDelegate: AnyObject {
     func inputPause()
     func inputBoost()
     func inputNextTrack()
+    func inputToggleMusic()
 }

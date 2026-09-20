@@ -1,8 +1,9 @@
 import SpriteKit
 
-class GameOverScene: SKScene {
+class GameOverScene: SKScene, MenuNavigable {
 
     private var isTransitioning = false
+    private var controls: MenuControls?
 
     // MARK: - Game Result Properties
 
@@ -12,6 +13,8 @@ class GameOverScene: SKScene {
     var dead: Int = 0
     var won: Bool = false
     var level: Int = 1
+    /// Badges earned during the game that just ended.
+    var earnedBadges: [Badge] = []
 
     // MARK: - Convenience Init
 
@@ -27,11 +30,56 @@ class GameOverScene: SKScene {
     // MARK: - Lifecycle
 
     override func didMove(to view: SKView) {
+        controls = MenuControls(scene: self)
         backgroundColor = UIColor(red: 0.02, green: 0.02, blue: 0.08, alpha: 1.0)
         setupBackdrop()
         setupTitle()
         setupStats()
+        setupBadges()
         setupActions()
+    }
+
+    // MARK: - Badges
+
+    /// Row of the badges picked up this game, between the stats and the prompts.
+    private func setupBadges() {
+        guard !earnedBadges.isEmpty else { return }
+        let appearDelay = 1.0 + 6 * 0.5
+        let rowY = size.height * 0.33
+        let spacing: CGFloat = 230
+        let startX = size.width / 2 - CGFloat(earnedBadges.count - 1) * spacing / 2
+
+        let heading = MenuStyle.label("BADGES EARNED", font: MenuStyle.monoFont, size: 24, color: MenuStyle.gold)
+        heading.position = CGPoint(x: size.width / 2, y: rowY + 62)
+        heading.zPosition = 10
+        heading.alpha = 0
+        addChild(heading)
+        heading.run(SKAction.sequence([SKAction.wait(forDuration: appearDelay), SKAction.fadeIn(withDuration: 0.4)]))
+
+        for (index, badge) in earnedBadges.enumerated() {
+            let card = SKNode()
+            card.position = CGPoint(x: startX + CGFloat(index) * spacing, y: rowY)
+            card.zPosition = 10
+            card.alpha = 0
+            card.setScale(0.6)
+            addChild(card)
+
+            let ring = SKShapeNode(circleOfRadius: 40)
+            ring.fillColor = UIColor(red: 0.05, green: 0.06, blue: 0.14, alpha: 0.9)
+            ring.strokeColor = MenuStyle.gold
+            ring.lineWidth = 3
+            card.addChild(ring)
+            let icon = MenuStyle.label(badge.icon, font: MenuStyle.bodyFont, size: 44, color: .white)
+            icon.position = CGPoint(x: 0, y: -2)
+            card.addChild(icon)
+            let title = MenuStyle.label(badge.title.uppercased(), font: MenuStyle.monoFont, size: 18, color: .white)
+            title.position = CGPoint(x: 0, y: -62)
+            card.addChild(title)
+
+            let pop = SKAction.group([SKAction.fadeIn(withDuration: 0.3), SKAction.scale(to: 1.0, duration: 0.35)])
+            pop.timingMode = .easeOut
+            card.run(SKAction.sequence([SKAction.wait(forDuration: appearDelay + 0.2 + Double(index) * 0.25), pop]))
+        }
     }
 
     // MARK: - Backdrop
@@ -162,7 +210,7 @@ class GameOverScene: SKScene {
         playAgain.text = "PRESS TO PLAY AGAIN"
         playAgain.fontSize = 36
         playAgain.fontColor = .white
-        playAgain.position = CGPoint(x: size.width / 2, y: size.height * 0.22)
+        playAgain.position = CGPoint(x: size.width / 2, y: size.height * (earnedBadges.isEmpty ? 0.22 : 0.17))
         playAgain.zPosition = 10
         playAgain.alpha = 0
         addChild(playAgain)
@@ -183,7 +231,7 @@ class GameOverScene: SKScene {
         menuHint.text = "MENU to return to title"
         menuHint.fontSize = 24
         menuHint.fontColor = UIColor(white: 0.5, alpha: 1.0)
-        menuHint.position = CGPoint(x: size.width / 2, y: size.height * 0.14)
+        menuHint.position = CGPoint(x: size.width / 2, y: size.height * (earnedBadges.isEmpty ? 0.14 : 0.10))
         menuHint.zPosition = 10
         menuHint.alpha = 0
         addChild(menuHint)
@@ -257,13 +305,26 @@ class GameOverScene: SKScene {
         goToMenu()
     }
 
+    /// Back to the mission board when a pilot is signed in, otherwise straight into level 1.
     private func restartGame() {
         guard !isTransitioning else { return }
         isTransitioning = true
 
-        let gameScene = GameScene(size: GameConfig.sceneSize, level: 1)
-        gameScene.scaleMode = .aspectFit
-        view?.presentScene(gameScene, transition: SKTransition.crossFade(withDuration: 1.0))
+        let scene: SKScene = ProfileStore.shared.current != nil
+            ? LevelSelectScene(size: GameConfig.sceneSize)
+            : GameScene(size: GameConfig.sceneSize, level: 1)
+        scene.scaleMode = .aspectFit
+        view?.presentScene(scene, transition: SKTransition.crossFade(withDuration: 1.0))
+    }
+
+    // MARK: - MenuNavigable
+
+    func menuNavigate(_ direction: MenuDirection) {}
+    func menuSelect() { restartGame() }
+    func menuBack() -> Bool { goToMenu(); return true }
+
+    override func willMove(from view: SKView) {
+        controls?.detach()
     }
 
     private func goToMenu() {

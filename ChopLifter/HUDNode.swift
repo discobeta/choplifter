@@ -52,7 +52,10 @@ class HUDNode: SKNode {
 
     // MARK: - Init
 
+    private let sceneSize: CGSize
+
     init(sceneSize: CGSize) {
+        self.sceneSize = sceneSize
         super.init()
 
         let halfWidth = sceneSize.width / 2
@@ -237,9 +240,92 @@ class HUDNode: SKNode {
         messageShadow.run(sequence)
     }
 
+    // MARK: - Badge toasts
+
+    private var badgeQueue: [Badge] = []
+    private var isShowingBadge = false
+
+    /// Slides a "badge earned" card in from the right edge; several queue up one after another.
+    func showBadge(_ badge: Badge) {
+        badgeQueue.append(badge)
+        showNextBadgeIfIdle()
+    }
+
+    private func showNextBadgeIfIdle() {
+        guard !isShowingBadge, !badgeQueue.isEmpty else { return }
+        isShowingBadge = true
+        let badge = badgeQueue.removeFirst()
+
+        let cardSize = CGSize(width: 560, height: 116)
+        let card = SKNode()
+        card.zPosition = 60
+        let restingX = sceneSize.width / 2 - cardSize.width / 2 - 30
+        card.position = CGPoint(x: sceneSize.width / 2 + cardSize.width, y: sceneSize.height / 2 - 250)
+        addChild(card)
+
+        let panel = SKShapeNode(rectOf: cardSize, cornerRadius: 18)
+        panel.fillColor = UIColor(red: 0.05, green: 0.06, blue: 0.14, alpha: 0.92)
+        panel.strokeColor = UIColor(red: 1.0, green: 0.80, blue: 0.30, alpha: 1.0)
+        panel.lineWidth = 3
+        card.addChild(panel)
+
+        let icon = SKLabelNode(fontNamed: "Helvetica")
+        icon.text = badge.icon
+        icon.fontSize = 60
+        icon.verticalAlignmentMode = .center
+        icon.position = CGPoint(x: -cardSize.width / 2 + 62, y: 0)
+        card.addChild(icon)
+
+        let heading = SKLabelNode(fontNamed: "Courier-Bold")
+        heading.text = "BADGE EARNED"
+        heading.fontSize = 20
+        heading.fontColor = UIColor(red: 1.0, green: 0.80, blue: 0.30, alpha: 1.0)
+        heading.horizontalAlignmentMode = .left
+        heading.verticalAlignmentMode = .center
+        heading.position = CGPoint(x: -cardSize.width / 2 + 120, y: 26)
+        card.addChild(heading)
+
+        let title = SKLabelNode(fontNamed: "Futura-CondensedExtraBold")
+        title.text = badge.title.uppercased()
+        title.fontSize = 36
+        title.fontColor = .white
+        title.horizontalAlignmentMode = .left
+        title.verticalAlignmentMode = .center
+        title.position = CGPoint(x: -cardSize.width / 2 + 120, y: -6)
+        card.addChild(title)
+
+        let detail = SKLabelNode(fontNamed: "Courier-Bold")
+        detail.text = badge.detail.uppercased()
+        detail.fontSize = 16
+        detail.fontColor = UIColor(white: 0.75, alpha: 1.0)
+        detail.horizontalAlignmentMode = .left
+        detail.verticalAlignmentMode = .center
+        detail.position = CGPoint(x: -cardSize.width / 2 + 120, y: -36)
+        card.addChild(detail)
+
+        let slideIn = SKAction.moveTo(x: restingX, duration: 0.45)
+        slideIn.timingMode = .easeOut
+        let slideOut = SKAction.moveTo(x: sceneSize.width / 2 + cardSize.width, duration: 0.4)
+        slideOut.timingMode = .easeIn
+        card.run(SKAction.sequence([
+            slideIn,
+            SKAction.wait(forDuration: 3.2),
+            slideOut,
+            SKAction.removeFromParent(),
+            SKAction.run { [weak self] in
+                self?.isShowingBadge = false
+                self?.showNextBadgeIfIdle()
+            }
+        ]))
+    }
+
     /// Brief toast naming the track that just started.
     func showNowPlaying(_ title: String) {
-        let text = "♪ NOW PLAYING: \(title.uppercased())"
+        showMusicNotice("♪ NOW PLAYING: \(title.uppercased())")
+    }
+
+    /// Brief toast in the music slot, e.g. when the player pauses the soundtrack.
+    func showMusicNotice(_ text: String) {
         nowPlayingLabel.text = text
         nowPlayingShadow.text = text
 
