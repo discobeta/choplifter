@@ -8,8 +8,11 @@ class DifficultyManager {
 
     /// Danger the level starts at; later levels begin under more pressure.
     private let baseDangerLevel: Int
+    /// Land patrol capacity stays fixed for the mission, regardless of rising danger.
+    let maxActiveJeeps: Int
 
     init(level: Int = 1) {
+        maxActiveJeeps = max(1, min(GameConfig.totalLevels, level))
         baseDangerLevel = max(0, level - 1) * GameConfig.dangerPerLevel
         dangerLevel = baseDangerLevel
     }
@@ -31,7 +34,7 @@ class DifficultyManager {
         return max(1.0, 2.5 - Double(dangerLevel) * 0.2)
     }
 
-    /// Max active tanks: starts at 2, +1 per danger level, max 8.
+    /// Sea patrol capacity: starts at 2, +1 per danger level, max 8.
     var maxActiveTanks: Int {
         return min(8, 2 + dangerLevel)
     }

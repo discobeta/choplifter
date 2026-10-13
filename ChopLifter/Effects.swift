@@ -3,10 +3,55 @@ import SpriteKit
 /// Shared one-shot visual effects.
 enum Effects {
 
+    /// Bake static artwork once while retaining the parent as an animation joint.
+    /// The caller owns the resulting texture; nothing is rasterized during gameplay updates.
+    static func flattenArtwork(in root: SKNode, using view: SKView, preserving joints: [SKNode] = []) {
+        let artwork = SKNode()
+        for child in root.children where !joints.contains(where: { $0 === child }) {
+            child.removeFromParent()
+            artwork.addChild(child)
+        }
+        guard !artwork.children.isEmpty else { return }
+        let bounds = artwork.calculateAccumulatedFrame().insetBy(dx: -1, dy: -1)
+        guard let texture = view.texture(from: artwork, crop: bounds) else {
+            for child in artwork.children { child.removeFromParent(); root.addChild(child) }
+            return
+        }
+        texture.filteringMode = .linear
+        let sprite = SKSpriteNode(texture: texture, size: bounds.size)
+        sprite.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        root.addChild(sprite)
+    }
+
     private static let glowTexture = BackgroundNode.radialGlowTexture(
         color: UIColor(red: 1.0, green: 0.55, blue: 0.12, alpha: 1.0),
         diameter: 128
     )
+
+    private static let smokeTexture = BackgroundNode.radialGlowTexture(color: .white, diameter: 48)
+
+    /// Slow signal smoke marks safe return points and distant fires.
+    static func signalSmoke(color: UIColor, scale: CGFloat = 1) -> SKEmitterNode {
+        let smoke = SKEmitterNode()
+        smoke.particleTexture = smokeTexture
+        smoke.particleBirthRate = 5
+        smoke.particleLifetime = 5
+        smoke.particleLifetimeRange = 1
+        smoke.particlePositionRange = CGVector(dx: 16, dy: 5)
+        smoke.emissionAngle = .pi / 2
+        smoke.emissionAngleRange = 0.22
+        smoke.particleSpeed = 25
+        smoke.particleSpeedRange = 10
+        smoke.xAcceleration = 5
+        smoke.particleScale = 0.4 * scale
+        smoke.particleScaleSpeed = 0.22 * scale
+        smoke.particleAlpha = 0.28
+        smoke.particleAlphaSpeed = -0.05
+        smoke.particleColor = color
+        smoke.particleColorBlendFactor = 1
+        smoke.advanceSimulationTime(3)
+        return smoke
+    }
 
     /// Water splash: a foam ring spreading on the surface, a spout that rises and falls back,
     /// and droplets flung outward. Position it at the waterline. Removes itself when done.
@@ -77,28 +122,12 @@ enum Effects {
     static func fireball(radius: CGFloat, duration: TimeInterval = 0.5) -> SKNode {
         let container = SKNode()
 
-        let glow = SKSpriteNode(texture: glowTexture, size: CGSize(width: radius * 2.6, height: radius * 2.6))
-        glow.blendMode = .add
-        glow.alpha = 0.95
-        glow.setScale(0.35)
-        container.addChild(glow)
-        glow.run(SKAction.group([
-            SKAction.scale(to: 1.0, duration: duration * 0.45),
-            SKAction.sequence([
-                SKAction.wait(forDuration: duration * 0.25),
-                SKAction.fadeOut(withDuration: duration * 0.75)
-            ])
-        ]))
-
-        let core = SKShapeNode(circleOfRadius: radius * 0.45)
-        core.fillColor = UIColor(red: 1.0, green: 0.93, blue: 0.7, alpha: 1.0)
-        core.strokeColor = .clear
-        core.blendMode = .add
-        core.setScale(0.4)
-        container.addChild(core)
-        core.run(SKAction.group([
-            SKAction.scale(to: 1.6, duration: duration * 0.5),
-            SKAction.fadeOut(withDuration: duration * 0.5)
+        let blast = SKSpriteNode(imageNamed: "campaign_blast")
+        blast.size = CGSize(width: radius * 2.2, height: radius * 1.9)
+        blast.setScale(0.25); container.addChild(blast)
+        blast.run(.sequence([
+            .group([.scale(to: 1, duration: duration * 0.3), .rotate(byAngle: 0.12, duration: duration * 0.3)]),
+            .group([.scale(to: 1.2, duration: duration * 0.7), .fadeOut(withDuration: duration * 0.7)])
         ]))
 
         let emberCount = max(6, Int(radius / 12))

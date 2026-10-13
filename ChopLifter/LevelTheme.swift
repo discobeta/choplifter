@@ -39,6 +39,7 @@ struct LevelTheme {
         case clear
         /// Rain streaks and periodic lightning over the whole screen.
         case storm
+        case sandstorm
     }
 
     let foliage: Foliage
@@ -47,151 +48,46 @@ struct LevelTheme {
     var weather: Weather = .clear
     /// Sea levels only: spawn turreted warships alongside the gunboats.
     var heavyShips: Bool = false
+    var environment: CampaignMission.Environment = .river
 
     // MARK: Catalogue
 
-    static let all: [LevelTheme] = [
-        LevelTheme(
-            name: "GREEN VALLEY",
-            skyTop: UIColor(red: 0.18, green: 0.42, blue: 0.82, alpha: 1.0),
-            skyMid: UIColor(red: 0.42, green: 0.66, blue: 0.92, alpha: 1.0),
-            skyHorizon: UIColor(red: 0.80, green: 0.90, blue: 0.98, alpha: 1.0),
-            farMountain: UIColor(red: 0.42, green: 0.55, blue: 0.72, alpha: 1.0),
-            nearMountain: UIColor(red: 0.26, green: 0.46, blue: 0.36, alpha: 1.0),
-            ground: UIColor(red: 0.30, green: 0.52, blue: 0.22, alpha: 1.0),
-            groundDetail: UIColor(red: 0.24, green: 0.44, blue: 0.18, alpha: 1.0),
-            dirt: UIColor(red: 0.45, green: 0.35, blue: 0.20, alpha: 1.0),
-            cloudColor: UIColor(white: 1.0, alpha: 0.85),
-            hasStars: false,
-            celestial: .sun,
-            celestialColor: UIColor(red: 1.0, green: 0.96, blue: 0.80, alpha: 1.0),
-            celestialPosition: CGPoint(x: 0.80, y: 0.72),
-            foliage: .trees,
-            foliageColor: UIColor(red: 0.16, green: 0.34, blue: 0.22, alpha: 1.0)
-        ),
-        LevelTheme(
-            name: "BURNING DUSK",
-            skyTop: UIColor(red: 0.16, green: 0.10, blue: 0.32, alpha: 1.0),
-            skyMid: UIColor(red: 0.78, green: 0.32, blue: 0.30, alpha: 1.0),
-            skyHorizon: UIColor(red: 1.0, green: 0.72, blue: 0.36, alpha: 1.0),
-            farMountain: UIColor(red: 0.42, green: 0.22, blue: 0.40, alpha: 1.0),
-            nearMountain: UIColor(red: 0.26, green: 0.14, blue: 0.28, alpha: 1.0),
-            ground: UIColor(red: 0.30, green: 0.22, blue: 0.20, alpha: 1.0),
-            groundDetail: UIColor(red: 0.24, green: 0.17, blue: 0.16, alpha: 1.0),
-            dirt: UIColor(red: 0.50, green: 0.32, blue: 0.20, alpha: 1.0),
-            cloudColor: UIColor(red: 1.0, green: 0.62, blue: 0.42, alpha: 0.75),
-            hasStars: true,
-            celestial: .sun,
-            celestialColor: UIColor(red: 1.0, green: 0.62, blue: 0.22, alpha: 1.0),
-            celestialPosition: CGPoint(x: 0.30, y: 0.38),
-            foliage: .trees,
-            foliageColor: UIColor(red: 0.12, green: 0.07, blue: 0.14, alpha: 1.0)
-        ),
-        LevelTheme(
-            name: "NIGHT OPS",
-            skyTop: UIColor(red: 0.01, green: 0.02, blue: 0.08, alpha: 1.0),
-            skyMid: UIColor(red: 0.04, green: 0.07, blue: 0.20, alpha: 1.0),
-            skyHorizon: UIColor(red: 0.12, green: 0.18, blue: 0.34, alpha: 1.0),
-            farMountain: UIColor(red: 0.10, green: 0.14, blue: 0.26, alpha: 1.0),
-            nearMountain: UIColor(red: 0.06, green: 0.09, blue: 0.17, alpha: 1.0),
-            ground: UIColor(red: 0.09, green: 0.16, blue: 0.12, alpha: 1.0),
-            groundDetail: UIColor(red: 0.06, green: 0.12, blue: 0.09, alpha: 1.0),
-            dirt: UIColor(red: 0.20, green: 0.16, blue: 0.10, alpha: 1.0),
-            cloudColor: UIColor(red: 0.55, green: 0.60, blue: 0.75, alpha: 0.25),
-            hasStars: true,
-            celestial: .moon,
-            celestialColor: UIColor(red: 0.92, green: 0.94, blue: 1.0, alpha: 1.0),
-            celestialPosition: CGPoint(x: 0.72, y: 0.80),
-            foliage: .trees,
-            foliageColor: UIColor(red: 0.03, green: 0.06, blue: 0.10, alpha: 1.0)
-        ),
-        LevelTheme(
-            name: "DESERT STORM",
-            skyTop: UIColor(red: 0.62, green: 0.68, blue: 0.86, alpha: 1.0),
-            skyMid: UIColor(red: 0.92, green: 0.82, blue: 0.62, alpha: 1.0),
-            skyHorizon: UIColor(red: 0.98, green: 0.90, blue: 0.70, alpha: 1.0),
-            farMountain: UIColor(red: 0.80, green: 0.62, blue: 0.44, alpha: 1.0),
-            nearMountain: UIColor(red: 0.86, green: 0.70, blue: 0.46, alpha: 1.0),
-            ground: UIColor(red: 0.86, green: 0.74, blue: 0.48, alpha: 1.0),
-            groundDetail: UIColor(red: 0.78, green: 0.64, blue: 0.40, alpha: 1.0),
-            dirt: UIColor(red: 0.70, green: 0.54, blue: 0.32, alpha: 1.0),
-            cloudColor: UIColor(white: 1.0, alpha: 0.5),
-            hasStars: false,
-            celestial: .sun,
-            celestialColor: UIColor(red: 1.0, green: 0.98, blue: 0.90, alpha: 1.0),
-            celestialPosition: CGPoint(x: 0.62, y: 0.70),
-            foliage: .none,
-            foliageColor: .clear
-        ),
-        LevelTheme(
-            name: "ARCTIC FRONT",
-            skyTop: UIColor(red: 0.30, green: 0.36, blue: 0.50, alpha: 1.0),
-            skyMid: UIColor(red: 0.62, green: 0.70, blue: 0.82, alpha: 1.0),
-            skyHorizon: UIColor(red: 0.90, green: 0.94, blue: 0.98, alpha: 1.0),
-            farMountain: UIColor(red: 0.70, green: 0.78, blue: 0.90, alpha: 1.0),
-            nearMountain: UIColor(red: 0.84, green: 0.90, blue: 0.96, alpha: 1.0),
-            ground: UIColor(red: 0.74, green: 0.80, blue: 0.88, alpha: 1.0),
-            groundDetail: UIColor(red: 0.62, green: 0.70, blue: 0.80, alpha: 1.0),
-            dirt: UIColor(red: 0.90, green: 0.94, blue: 0.98, alpha: 1.0),
-            cloudColor: UIColor(white: 1.0, alpha: 0.7),
-            hasStars: false,
-            celestial: .sun,
-            celestialColor: UIColor(red: 1.0, green: 0.98, blue: 0.94, alpha: 1.0),
-            celestialPosition: CGPoint(x: 0.22, y: 0.70),
-            foliage: .pines,
-            foliageColor: UIColor(red: 0.18, green: 0.28, blue: 0.30, alpha: 1.0)
-        ),
-        LevelTheme(
-            name: "PACIFIC THEATER",
-            skyTop: UIColor(red: 0.10, green: 0.36, blue: 0.74, alpha: 1.0),
-            skyMid: UIColor(red: 0.40, green: 0.70, blue: 0.92, alpha: 1.0),
-            skyHorizon: UIColor(red: 0.86, green: 0.94, blue: 0.98, alpha: 1.0),
-            farMountain: UIColor(red: 0.36, green: 0.54, blue: 0.64, alpha: 1.0),   // distant islands
-            nearMountain: UIColor(red: 0.26, green: 0.46, blue: 0.52, alpha: 1.0),
-            ground: UIColor(red: 0.10, green: 0.46, blue: 0.72, alpha: 1.0),        // water surface
-            groundDetail: UIColor(red: 0.62, green: 0.86, blue: 0.96, alpha: 1.0),  // wave crests
-            dirt: UIColor(red: 0.03, green: 0.20, blue: 0.40, alpha: 1.0),          // deep water
-            cloudColor: UIColor(white: 1.0, alpha: 0.9),
-            hasStars: false,
-            celestial: .sun,
-            celestialColor: UIColor(red: 1.0, green: 0.97, blue: 0.85, alpha: 1.0),
-            celestialPosition: CGPoint(x: 0.26, y: 0.76),
-            foliage: .none,
-            foliageColor: .clear,
-            terrain: .sea
-        ),
-        LevelTheme(
-            name: "MIDNIGHT TYPHOON",
-            skyTop: UIColor(red: 0.02, green: 0.03, blue: 0.08, alpha: 1.0),
-            skyMid: UIColor(red: 0.06, green: 0.09, blue: 0.19, alpha: 1.0),
-            skyHorizon: UIColor(red: 0.15, green: 0.19, blue: 0.32, alpha: 1.0),
-            farMountain: UIColor(red: 0.08, green: 0.12, blue: 0.21, alpha: 1.0),   // distant islands
-            nearMountain: UIColor(red: 0.05, green: 0.08, blue: 0.15, alpha: 1.0),
-            ground: UIColor(red: 0.05, green: 0.15, blue: 0.30, alpha: 1.0),        // water surface
-            groundDetail: UIColor(red: 0.48, green: 0.62, blue: 0.80, alpha: 1.0),  // wave crests
-            dirt: UIColor(red: 0.01, green: 0.05, blue: 0.12, alpha: 1.0),          // deep water
-            cloudColor: UIColor(red: 0.26, green: 0.29, blue: 0.38, alpha: 0.9),
-            hasStars: true,
-            celestial: .moon,
-            celestialColor: UIColor(red: 0.80, green: 0.84, blue: 0.95, alpha: 1.0),
-            celestialPosition: CGPoint(x: 0.78, y: 0.80),
-            foliage: .none,
-            foliageColor: .clear,
-            terrain: .sea,
-            weather: .storm,
-            heavyShips: true
-        )
-    ]
+    var artwork: String = "campaign_jungle"
+    var tint: UIColor = .white
+    var tintAmount: CGFloat = 0
 
-    /// Catalogue indices in the order levels are played: four land missions, the first sea
-    /// mission, four more land missions, then the storm-swept finale against the fleet.
-    static let levelOrder: [Int] = [0, 1, 2, 3, 5, 4, 1, 2, 3, 6]
-
-    /// Theme used for a given 1-based level. Cycles when levels exceed the order list.
-    static func theme(for level: Int) -> LevelTheme {
-        let slot = max(0, level - 1) % levelOrder.count
-        return all[levelOrder[slot]]
+    static let all: [LevelTheme] = CampaignMission.all.enumerated().map { index, mission in
+        let sea = mission.terrain == .sea
+        let sand = mission.environment == .desert || mission.environment == .beach
+        let urban = mission.environment == .city
+        let ground: UIColor = sea ? UIColor(red: 0.12, green: 0.22, blue: 0.23, alpha: 1)
+            : sand ? UIColor(red: 0.48, green: 0.38, blue: 0.24, alpha: 1)
+            : urban ? UIColor(red: 0.21, green: 0.20, blue: 0.19, alpha: 1)
+            : mission.environment == .village ? UIColor(red: 0.29, green: 0.23, blue: 0.15, alpha: 1)
+            : UIColor(red: 0.18, green: 0.20, blue: 0.11, alpha: 1)
+        return LevelTheme(
+            name: mission.title,
+            skyTop: CampaignStyle.ink, skyMid: CampaignStyle.olive, skyHorizon: CampaignStyle.paper,
+            farMountain: CampaignStyle.olive, nearMountain: CampaignStyle.ink,
+            ground: ground,
+            groundDetail: sea ? UIColor(red: 0.36, green: 0.47, blue: 0.44, alpha: 1)
+                : sand ? UIColor(red: 0.65, green: 0.53, blue: 0.36, alpha: 1)
+                : urban ? UIColor(red: 0.34, green: 0.32, blue: 0.29, alpha: 1)
+                : UIColor(red: 0.24, green: 0.27, blue: 0.15, alpha: 1),
+            dirt: sand ? UIColor(red: 0.61, green: 0.48, blue: 0.31, alpha: 1)
+                : urban ? UIColor(red: 0.38, green: 0.35, blue: 0.30, alpha: 1)
+                : UIColor(red: 0.31, green: 0.27, blue: 0.17, alpha: 1),
+            cloudColor: .gray, hasStars: mission.night, celestial: .none, celestialColor: .clear,
+            celestialPosition: .zero, foliage: sand || urban ? .none : .trees, foliageColor: CampaignStyle.olive,
+            terrain: mission.terrain,
+            weather: mission.environment == .desert ? .sandstorm : (mission.storm ? .storm : .clear),
+            heavyShips: index == 9, environment: mission.environment,
+            artwork: mission.artwork,
+            tint: .white, tintAmount: 0)
     }
+    static let levelOrder = Array(0..<10)
+    static func theme(for level: Int) -> LevelTheme { all[max(0, min(all.count - 1, level - 1))] }
+
 }
 
 // MARK: - Seeded RNG
@@ -236,37 +132,12 @@ class BackgroundNode: SKNode {
 
         var rng = SeededGenerator(seed: seed)
 
-        buildSky()
-        if theme.hasStars { buildStars(rng: &rng) }
-        buildCelestial()
-        buildClouds(rng: &rng)
-        switch theme.terrain {
-        case .land:
-            buildMountainRange(
-                factor: 0.12, zPosition: -80, color: theme.farMountain,
-                minHeight: 220, maxHeight: 500, segment: 160...320, style: .peaks, rng: &rng
-            )
-            buildMountainRange(
-                factor: 0.28, zPosition: -70, color: theme.nearMountain,
-                minHeight: 70, maxHeight: 230, segment: 180...340, style: .hills, rng: &rng
-            )
-            buildFoliage(factor: 0.45, zPosition: -60, rng: &rng)
-        case .sea:
-            // Low islands strung along the horizon. Heights dip below the waterline so the
-            // ridge breaks into separate landmasses; the world's water hides the gaps.
-            buildMountainRange(
-                factor: 0.12, zPosition: -80, color: theme.farMountain,
-                minHeight: -40, maxHeight: 90, segment: 260...640, style: .hills, rng: &rng
-            )
-            buildMountainRange(
-                factor: 0.22, zPosition: -70, color: theme.nearMountain,
-                minHeight: -50, maxHeight: 45, segment: 400...900, style: .hills, rng: &rng
-            )
-        }
-        buildHorizonHaze()
+        buildCampaignLandscape(rng: &rng)
         if theme.weather == .storm {
             buildRain(rng: &rng)
             startLightning()
+        } else if theme.weather == .sandstorm {
+            buildDust()
         }
 
         update(cameraX: sceneSize.width / 2)
@@ -274,6 +145,46 @@ class BackgroundNode: SKNode {
 
     required init?(coder aDecoder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    private func buildCampaignLandscape(rng: inout SeededGenerator) {
+        let distant = makeLayer(factor: 0.12, zPosition: -90)
+        distant.name = "landscape"
+        // Every tile shares the same texture; only the current mission's panorama is used.
+        let landscapeTexture = SKTexture(imageNamed: theme.artwork)
+        let tileWidth = sceneSize.width
+        let count = Int(ceil(layerWidth(for: 0.12) / tileWidth)) + 1
+        for i in 0..<count {
+            let tile = SKSpriteNode(texture: landscapeTexture)
+            tile.size = sceneSize
+            tile.position = CGPoint(x: CGFloat(i) * tileWidth + tileWidth / 2, y: sceneSize.height / 2)
+            // Mirrored joins share exactly the same edge pixels, eliminating visible seams.
+            tile.xScale = i.isMultiple(of: 2) ? 1 : -1
+            tile.color = theme.tint; tile.colorBlendFactor = theme.tintAmount
+            distant.addChild(tile)
+        }
+        let foliage = makeLayer(factor: 0.48, zPosition: -55)
+        foliage.name = "foregroundFoliage"
+        let spacing: CGFloat = theme.environment == .village ? 600 : 280
+        let treeCount = theme.terrain == .sea || theme.foliage == .none ? 0 : Int(layerWidth(for: 0.48) / spacing)
+        for i in 0..<treeCount {
+            let tree = SKSpriteNode(imageNamed: "campaign_palms")
+            let height = CGFloat.random(in: theme.environment == .village ? 90...145 : 145...260, using: &rng)
+            tree.size = CGSize(width: height * 0.67, height: height)
+            tree.anchorPoint = CGPoint(x: 0.5, y: 0)
+            tree.position = CGPoint(x: CGFloat(i) * spacing + CGFloat.random(in: 0...120, using: &rng), y: GameConfig.groundLevel - 12)
+            tree.color = theme.tint; tree.colorBlendFactor = max(0.12, theme.tintAmount)
+            if theme.terrain == .sea { tree.alpha = 0.45; tree.setScale(0.65) }
+            foliage.addChild(tree)
+        }
+        // Low drifting mist adds motion without obscuring the flight corridor.
+        let haze = theme.environment == .desert
+            ? UIColor(red: 0.72, green: 0.48, blue: 0.25, alpha: 0.12)
+            : UIColor(white: 0.7, alpha: 0.09)
+        let mist = SKSpriteNode(texture: Self.gradientTexture(colors: [.clear, haze, .clear], locations: [0, 0.5, 1], height: 64), size: CGSize(width: sceneSize.width, height: 240))
+        mist.position = CGPoint(x: 0, y: -sceneSize.height / 2 + 245); mist.zPosition = -40
+        addChild(mist)
+        mist.run(.repeatForever(.sequence([.fadeAlpha(to: 0.35, duration: 6), .fadeAlpha(to: 1, duration: 6)])))
     }
 
     // MARK: Per-frame
@@ -557,40 +468,61 @@ class BackgroundNode: SKNode {
 
     // MARK: Storm
 
-    /// Screen-fixed sheets of slanted rain, each streak looping from the top of the screen.
-    private func buildRain(rng: inout SeededGenerator) {
-        let layer = SKNode()
-        layer.zPosition = -52
-        layer.position = CGPoint(x: -sceneSize.width / 2, y: -sceneSize.height / 2)
-        addChild(layer)
-
-        for _ in 0..<140 {
-            let streak = SKSpriteNode(
-                color: UIColor(red: 0.75, green: 0.82, blue: 0.95, alpha: CGFloat.random(in: 0.18...0.4, using: &rng)),
-                size: CGSize(width: 1.5, height: CGFloat.random(in: 14...30, using: &rng))
-            )
-            streak.zRotation = 0.22
-            let startX = CGFloat.random(in: 0...sceneSize.width + 300, using: &rng)
-            let startY = CGFloat.random(in: 0...sceneSize.height + 60, using: &rng)
-            streak.position = CGPoint(x: startX, y: startY)
-            layer.addChild(streak)
-
-            let fallTime = Double.random(in: 0.55...0.85, using: &rng)
-            let fall = SKAction.moveBy(x: -260, y: -(sceneSize.height + 80), duration: fallTime)
-            let reset = SKAction.moveBy(x: 260, y: sceneSize.height + 80, duration: 0)
-            // Stagger by starting part-way down so the sheet is even from the first frame.
-            let firstLeg = SKAction.moveBy(
-                x: -260 * (startY / (sceneSize.height + 80)),
-                y: -startY - 20,
-                duration: fallTime * Double(startY / (sceneSize.height + 80))
-            )
-            let firstReset = SKAction.moveTo(y: sceneSize.height + 60, duration: 0)
-            streak.run(SKAction.sequence([
-                firstLeg, firstReset,
-                SKAction.repeatForever(SKAction.sequence([fall, reset]))
-            ]))
-        }
+    /// Windblown grit stays in one particle batch, with about 60 live particles.
+    private func buildDust() {
+        let dust = SKEmitterNode()
+        dust.name = "sandstorm"
+        dust.zPosition = -40
+        dust.particleTexture = Self.rainTexture
+        dust.particleBirthRate = 24
+        dust.particleLifetime = 2.5
+        dust.particlePositionRange = CGVector(dx: sceneSize.width + 100, dy: sceneSize.height)
+        dust.emissionAngle = 0.05
+        dust.emissionAngleRange = 0.08
+        dust.particleSpeed = 280
+        dust.particleSpeedRange = 100
+        dust.particleRotation = -.pi / 2 + 0.05
+        dust.particleScale = 0.6
+        dust.particleScaleRange = 0.4
+        dust.particleColor = UIColor(red: 0.84, green: 0.64, blue: 0.38, alpha: 1)
+        dust.particleColorBlendFactor = 1
+        dust.particleAlpha = 0.14
+        dust.particleAlphaSpeed = -0.055
+        dust.advanceSimulationTime(2.5)
+        addChild(dust)
     }
+
+    /// A single particle batch replaces 140 independently animated rain nodes.
+    private func buildRain(rng: inout SeededGenerator) {
+        let rain = SKEmitterNode()
+        rain.name = "rain"
+        rain.zPosition = -52
+        rain.position = CGPoint(x: 130, y: sceneSize.height / 2 + 35)
+        rain.particleTexture = Self.rainTexture
+        rain.particleBirthRate = 180
+        rain.particleLifetime = (sceneSize.height + 100) / 1500
+        rain.particlePositionRange = CGVector(dx: sceneSize.width + 300, dy: 0)
+        rain.emissionAngle = -.pi / 2 - 0.22
+        rain.particleSpeed = 1540
+        rain.particleSpeedRange = 180
+        rain.particleRotation = 0.22
+        rain.particleAlpha = 0.29
+        rain.particleAlphaRange = 0.2
+        rain.particleScale = 1
+        rain.particleScaleRange = 0.35
+        rain.advanceSimulationTime(rain.particleLifetime)
+        addChild(rain)
+    }
+
+    private static let rainTexture: SKTexture = {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 24), format: format).image { context in
+            UIColor(red: 0.75, green: 0.82, blue: 0.95, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 2, height: 24))
+        }
+        return SKTexture(image: image)
+    }()
 
     /// Random lightning: a whole-screen flash plus a forked bolt from the cloud base to the
     /// horizon, repeating at irregular intervals for as long as the backdrop exists.

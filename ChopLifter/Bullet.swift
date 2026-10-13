@@ -48,8 +48,10 @@ class Bullet: SKNode {
             addChild(visualNode)
             return
         case (.player, .bomb):
-            color = UIColor(red: 0.18, green: 0.18, blue: 0.18, alpha: 1.0)
-            size = GameConfig.playerBombSize
+            visualNode = buildBomb()
+            visualNode.name = "bombVisual"
+            addChild(visualNode)
+            return
         case (.player, .bullet):
             color = GameConfig.playerBulletColor
             size = GameConfig.bulletSize
@@ -60,6 +62,92 @@ class Bullet: SKNode {
 
         visualNode = SKSpriteNode(color: color, size: size)
         addChild(visualNode)
+    }
+
+    /// A fin-stabilized free-fall bomb, drawn nose-right like the other projectiles.
+    /// Broad fins and a yellow identification band remain legible at gameplay scale.
+    private func buildBomb() -> SKNode {
+        let container = SKNode()
+        let size = GameConfig.playerBombVisualSize
+        let length = size.width
+        let radius = size.height / 2
+        let outline = UIColor(red: 0.12, green: 0.15, blue: 0.12, alpha: 1)
+
+        func shape(_ path: CGPath, fill: UIColor, stroke: UIColor = .clear,
+                   lineWidth: CGFloat = 0.8) -> SKShapeNode {
+            let node = SKShapeNode(path: path)
+            node.fillColor = fill
+            node.strokeColor = stroke
+            node.lineWidth = lineWidth
+            container.addChild(node)
+            return node
+        }
+
+        // Swept tail fins provide the recognizable bomb silhouette.
+        for side: CGFloat in [-1, 1] {
+            let fin = CGMutablePath()
+            fin.move(to: CGPoint(x: -length * 0.48, y: side * radius * 0.30))
+            fin.addLine(to: CGPoint(x: -length * 0.48, y: side * radius * 1.30))
+            fin.addLine(to: CGPoint(x: -length * 0.29, y: side * radius * 1.17))
+            fin.addLine(to: CGPoint(x: -length * 0.17, y: side * radius * 0.43))
+            fin.closeSubpath()
+            shape(fin, fill: UIColor(red: 0.42, green: 0.48, blue: 0.32, alpha: 1),
+                  stroke: UIColor(red: 0.66, green: 0.69, blue: 0.49, alpha: 1))
+        }
+
+        // Rounded steel casing: tapered at the tail, full-bodied through the shoulder.
+        let casing = CGMutablePath()
+        casing.move(to: CGPoint(x: -length * 0.37, y: radius * 0.37))
+        casing.addCurve(to: CGPoint(x: length * 0.16, y: radius),
+                        control1: CGPoint(x: -length * 0.17, y: radius * 0.75),
+                        control2: CGPoint(x: -length * 0.07, y: radius))
+        casing.addCurve(to: CGPoint(x: length * 0.49, y: 0),
+                        control1: CGPoint(x: length * 0.39, y: radius),
+                        control2: CGPoint(x: length * 0.49, y: radius * 0.50))
+        casing.addCurve(to: CGPoint(x: length * 0.16, y: -radius),
+                        control1: CGPoint(x: length * 0.49, y: -radius * 0.50),
+                        control2: CGPoint(x: length * 0.39, y: -radius))
+        casing.addCurve(to: CGPoint(x: -length * 0.37, y: -radius * 0.37),
+                        control1: CGPoint(x: -length * 0.07, y: -radius),
+                        control2: CGPoint(x: -length * 0.17, y: -radius * 0.75))
+        casing.closeSubpath()
+        shape(casing, fill: UIColor(red: 0.36, green: 0.43, blue: 0.25, alpha: 1),
+              stroke: outline, lineWidth: 1.1)
+
+        let highlight = CGMutablePath()
+        highlight.move(to: CGPoint(x: -length * 0.24, y: radius * 0.36))
+        highlight.addQuadCurve(to: CGPoint(x: length * 0.33, y: radius * 0.43),
+                               control: CGPoint(x: length * 0.07, y: radius * 0.98))
+        shape(highlight, fill: .clear,
+              stroke: UIColor(red: 0.77, green: 0.80, blue: 0.56, alpha: 0.85), lineWidth: 1.4)
+
+        let shade = CGMutablePath()
+        shade.move(to: CGPoint(x: -length * 0.20, y: -radius * 0.37))
+        shade.addQuadCurve(to: CGPoint(x: length * 0.35, y: -radius * 0.35),
+                           control: CGPoint(x: length * 0.13, y: -radius * 0.90))
+        shape(shade, fill: .clear, stroke: outline.withAlphaComponent(0.65), lineWidth: 1.5)
+
+        let band = SKShapeNode(rectOf: CGSize(width: 3, height: size.height - 1.5), cornerRadius: 0.7)
+        band.position.x = length * 0.15
+        band.fillColor = UIColor(red: 0.98, green: 0.77, blue: 0.22, alpha: 1)
+        band.strokeColor = UIColor(red: 0.65, green: 0.48, blue: 0.11, alpha: 1)
+        band.lineWidth = 0.5
+        container.addChild(band)
+
+        // A central fin and small metal nose cap give the casing depth.
+        let spine = CGMutablePath()
+        spine.move(to: CGPoint(x: -length * 0.48, y: 0))
+        spine.addLine(to: CGPoint(x: -length * 0.20, y: 0))
+        shape(spine, fill: .clear,
+              stroke: UIColor(red: 0.82, green: 0.84, blue: 0.67, alpha: 1), lineWidth: 1.3)
+
+        let cap = SKShapeNode(ellipseOf: CGSize(width: 3, height: 4))
+        cap.position.x = length * 0.46
+        cap.fillColor = UIColor(red: 0.67, green: 0.70, blue: 0.65, alpha: 1)
+        cap.strokeColor = outline
+        cap.lineWidth = 0.6
+        container.addChild(cap)
+        return container
     }
 
     /// Tank round: steel casing with a brass driving band, a hot glowing nose and a flickering
@@ -155,10 +243,10 @@ class Bullet: SKNode {
         case .player:
             if kind == .bomb {
                 body.categoryBitMask = PhysicsCategory.playerBomb
-                body.contactTestBitMask = PhysicsCategory.ground | PhysicsCategory.tank | PhysicsCategory.barracks | PhysicsCategory.hostage
+                body.contactTestBitMask = PhysicsCategory.ground | PhysicsCategory.tank | PhysicsCategory.barracks | PhysicsCategory.hostage | PhysicsCategory.boss
             } else {
                 body.categoryBitMask = PhysicsCategory.playerBullet
-                body.contactTestBitMask = PhysicsCategory.tank | PhysicsCategory.jet | PhysicsCategory.barracks | PhysicsCategory.hostage
+                body.contactTestBitMask = PhysicsCategory.tank | PhysicsCategory.jet | PhysicsCategory.barracks | PhysicsCategory.hostage | PhysicsCategory.boss
             }
             body.collisionBitMask = PhysicsCategory.none
         case .enemy:
@@ -185,7 +273,26 @@ class Bullet: SKNode {
 
         if kind == .shell {
             runShellArc()
+        } else if kind == .bomb && owner == .player {
+            runBombAttitude()
         }
+    }
+
+    /// Fins settle a small release wobble, then the nose follows the falling trajectory.
+    private func runBombAttitude() {
+        var lastElapsed: CGFloat = 0
+        let settle = SKAction.customAction(withDuration: 3.0) { [weak self] node, elapsed in
+            guard let self, let body = node.physicsBody else { return }
+            let dt = max(0, elapsed - lastElapsed)
+            lastElapsed = elapsed
+            guard hypot(body.velocity.dx, body.velocity.dy) > 1 else { return }
+            let wobble = sin(elapsed * 18) * 0.12 * exp(-elapsed * 5)
+            let target = atan2(body.velocity.dy, body.velocity.dx) + wobble
+            let difference = atan2(sin(target - self.visualNode.zRotation),
+                                   cos(target - self.visualNode.zRotation))
+            self.visualNode.zRotation += difference * (1 - exp(-dt * 14))
+        }
+        run(settle, withKey: "bombAttitude")
     }
 
     /// Lobs the shell: applies its own gentle gravity each frame (lighter than the world's, which

@@ -77,9 +77,7 @@ class PromotionScene: SKScene, MenuNavigable {
         prompt.run(SKAction.sequence([SKAction.wait(forDuration: 3.0), SKAction.run { [weak prompt] in prompt?.alpha = 1 }]))
 
         // Flyby along the top of the screen.
-        let texture = SKTexture(imageNamed: "chopper")
-        texture.filteringMode = .nearest
-        let chopper = SKSpriteNode(texture: texture, size: CGSize(width: 220, height: 108))
+        let chopper = HelicopterSprite.makeNode(width: 220, facing: .left)
         chopper.position = CGPoint(x: size.width + 200, y: size.height * 0.76)
         chopper.zPosition = 5
         addChild(chopper)

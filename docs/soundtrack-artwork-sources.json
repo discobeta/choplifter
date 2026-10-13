@@ -1,0 +1,66 @@
+[
+  {
+    "asset": "album_electric_ladyland",
+    "album": "Electric Ladyland",
+    "artist": "The Jimi Hendrix Experience",
+    "source": "https://music.apple.com/us/album/electric-ladyland/357652252?uo=4",
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/a6/b8/45/a6b84589-6ff7-a462-9ff9-170b724980d5/dj.wjkdwlks.jpg/600x600bb.jpg",
+    "path": "ChopLifter/Assets.xcassets/album_electric_ladyland.imageset/cover.jpg"
+  },
+  {
+    "asset": "album_willy_and_the_poor_boys",
+    "album": "Willy and the Poor Boys",
+    "artist": "Creedence Clearwater Revival",
+    "source": "https://music.apple.com/us/album/willy-and-the-poor-boys/1440950503?uo=4",
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/29/1b/da/291bda3c-1743-c65c-41a6-f22a88936136/14CMGIM00939.rgb.jpg/600x600bb.jpg",
+    "path": "ChopLifter/Assets.xcassets/album_willy_and_the_poor_boys.imageset/cover.jpg"
+  },
+  {
+    "asset": "album_bayou_country",
+    "album": "Bayou Country",
+    "artist": "Creedence Clearwater Revival",
+    "source": "https://music.apple.com/us/album/bayou-country/1440946816?uo=4",
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/79/39/6d/79396d4f-53bc-4614-d3e8-b5d42ec4be33/14CMGIM00710.rgb.jpg/600x600bb.jpg",
+    "path": "ChopLifter/Assets.xcassets/album_bayou_country.imageset/cover.jpg"
+  },
+  {
+    "asset": "album_green_river",
+    "album": "Green River",
+    "artist": "Creedence Clearwater Revival",
+    "source": "https://music.apple.com/us/album/green-river/1440952818?uo=4",
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/88/16/20/881620df-9161-61e8-2295-99c6740871b8/00888072355972.rgb.jpg/600x600bb.jpg",
+    "path": "ChopLifter/Assets.xcassets/album_green_river.imageset/cover.jpg"
+  },
+  {
+    "asset": "album_leftoverture",
+    "album": "Leftoverture (Expanded Edition)",
+    "artist": "Kansas",
+    "source": "https://music.apple.com/us/album/leftoverture-expanded-edition/190655957?uo=4",
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music/56/5b/88/mzi.hpnqhyuu.jpg/600x600bb.jpg",
+    "path": "ChopLifter/Assets.xcassets/album_leftoverture.imageset/cover.jpg"
+  },
+  {
+    "asset": "album_the_final_countdown",
+    "album": "The Final Countdown (Expanded Edition)",
+    "artist": "Europe",
+    "source": "https://music.apple.com/us/album/the-final-countdown-expanded-edition/196480323?uo=4",
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/00/4d/a9/004da9d2-9b4f-99f4-d396-72ec786fb88c/696998575721.jpg/600x600bb.jpg",
+    "path": "ChopLifter/Assets.xcassets/album_the_final_countdown.imageset/cover.jpg"
+  },
+  {
+    "asset": "album_eye_of_the_tiger",
+    "album": "Eye of the Tiger (Remastered)",
+    "artist": "Survivor",
+    "source": "https://music.apple.com/us/album/eye-of-the-tiger-remastered/254685010?uo=4",
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/f9/02/8f/f9028f63-7a55-235e-f789-1e8946430fa2/614223201122.jpg/600x600bb.jpg",
+    "path": "ChopLifter/Assets.xcassets/album_eye_of_the_tiger.imageset/cover.jpg"
+  },
+  {
+    "asset": "album_hunting_high_and_low",
+    "album": "Hunting High & Low (Remastered)",
+    "artist": "a-ha",
+    "source": "https://music.apple.com/us/album/hunting-high-low-remastered/1037562339?uo=4",
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/0b/5b/69/0b5b6991-cd46-7222-fca7-680b17318721/603497888191.jpg/600x600bb.jpg",
+    "path": "ChopLifter/Assets.xcassets/album_hunting_high_and_low.imageset/cover.jpg"
+  }
+]

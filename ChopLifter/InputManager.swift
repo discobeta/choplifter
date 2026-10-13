@@ -131,7 +131,8 @@ class InputManager {
     //   Release pad             = no direct input; helicopter descends via gravity.
     //   Click pad (press down)  = fire weapon.
     //   Play/Pause tap / hold   = next music track / pause and resume music.
-    //   Double swipe            = boost toward the swiped direction (UIKit gesture in GameScene).
+    //   Double swipe down       = drop a bomb (double tap also works).
+    //   Double swipe up / sides = boost toward that direction (UIKit gesture in GameScene).
     //   Facing follows the direction of travel, so the remote needs no aim button.
     //   Menu button             = pause menu (also delivered as a UIPress; see GameViewController).
 

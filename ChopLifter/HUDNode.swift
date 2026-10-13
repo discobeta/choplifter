@@ -4,13 +4,20 @@ class HUDNode: SKNode {
 
     // MARK: - Label References
 
+    private let navigationLabel = SKLabelNode()
+    private let radioLabel = SKLabelNode()
+    private let mapDot = SKShapeNode(circleOfRadius: 5)
+    private let bossPanel = SKNode()
+    private let bossTitle = SKLabelNode()
+    private let bossStatus = SKLabelNode()
+    private let bossHealthFill = SKSpriteNode(color: CampaignStyle.amber, size: CGSize(width: 600, height: 12))
     private let livesLabel = SKLabelNode()
     private let livesShadow = SKLabelNode()
 
     private let healthLabel = SKLabelNode()
     private let healthShadow = SKLabelNode()
     private let healthBarFrame = SKShapeNode()
-    private let healthBarFill = SKShapeNode()
+    private let healthBarFill = SKSpriteNode(color: .systemGreen, size: CGSize(width: 220, height: 18))
 
     private let scoreLabel = SKLabelNode()
     private let scoreShadow = SKLabelNode()
@@ -33,7 +40,7 @@ class HUDNode: SKNode {
     private let nowPlayingLabel = SKLabelNode()
     private let nowPlayingShadow = SKLabelNode()
     private let boostBarFrame = SKShapeNode()
-    private let boostBarFill = SKShapeNode()
+    private let boostBarFill = SKSpriteNode(color: CampaignStyle.amber, size: CGSize(width: 180, height: 12))
     private static let boostBarSize = CGSize(width: 180, height: 12)
 
     // MARK: - State
@@ -62,6 +69,27 @@ class HUDNode: SKNode {
         let halfHeight = sceneSize.height / 2
         let topY = halfHeight - 40
         let bottomY = -halfHeight + 40
+        for (height, y) in [(CGFloat(146), halfHeight - 73), (CGFloat(76), -halfHeight + 38)] {
+            let backing = SKSpriteNode(color: CampaignStyle.ink.withAlphaComponent(0.88), size: CGSize(width: sceneSize.width, height: height))
+            backing.position.y = y; backing.zPosition = -2; addChild(backing)
+        }
+        let rule = SKSpriteNode(color: CampaignStyle.amber.withAlphaComponent(0.7), size: CGSize(width: sceneSize.width, height: 2))
+        rule.position.y = halfHeight - 146; rule.zPosition = -1; addChild(rule)
+        navigationLabel.fontName = MenuStyle.monoFont; navigationLabel.fontSize = 21
+        navigationLabel.fontColor = CampaignStyle.amber; navigationLabel.horizontalAlignmentMode = .right
+        navigationLabel.position = CGPoint(x: halfWidth - 45, y: topY - 50); addChild(navigationLabel)
+        radioLabel.fontName = MenuStyle.monoFont; radioLabel.fontSize = 24
+        radioLabel.fontColor = CampaignStyle.paper; radioLabel.position.y = -halfHeight + 180
+        radioLabel.alpha = 0; addChild(radioLabel)
+        let route = SKSpriteNode(color: MenuStyle.dim.withAlphaComponent(0.5), size: CGSize(width: 320, height: 2))
+        route.position = CGPoint(x: halfWidth - 205, y: topY - 91); addChild(route)
+        for x in [GameConfig.baseX] + GameConfig.barracksPositions {
+            let point = SKShapeNode(circleOfRadius: 3)
+            point.fillColor = x == GameConfig.baseX ? .green : CampaignStyle.amber; point.strokeColor = .clear
+            point.position = CGPoint(x: halfWidth - 365 + x / GameConfig.worldWidth * 320, y: topY - 91); addChild(point)
+        }
+        mapDot.fillColor = CampaignStyle.paper; mapDot.strokeColor = CampaignStyle.amber
+        mapDot.position.y = topY - 91; addChild(mapDot)
 
         // Top-left: Lives
         configureLabelPair(
@@ -73,7 +101,7 @@ class HUDNode: SKNode {
 
         configureLabelPair(
             label: healthLabel, shadow: healthShadow,
-            text: "CHOPPER HP",
+            text: "AIRFRAME",
             position: CGPoint(x: -110, y: topY),
             alignment: .center
         )
@@ -134,7 +162,7 @@ class HUDNode: SKNode {
         configureLabelPair(
             label: messageLabel, shadow: messageShadow,
             text: "",
-            position: CGPoint(x: 0, y: bottomY),
+            position: CGPoint(x: 0, y: bottomY + 85),
             alignment: .center
         )
         messageLabel.fontSize = 32
@@ -152,6 +180,31 @@ class HUDNode: SKNode {
         )
 
         zPosition = 1000
+        bossPanel.name = "bossHUD"
+        bossPanel.position.y = halfHeight - 200
+        bossPanel.isHidden = true
+        let bossBacking = SKShapeNode(rectOf: CGSize(width: 680, height: 88), cornerRadius: 6)
+        bossBacking.fillColor = CampaignStyle.ink.withAlphaComponent(0.9)
+        bossBacking.strokeColor = CampaignStyle.amber.withAlphaComponent(0.5)
+        bossPanel.addChild(bossBacking)
+        bossTitle.fontName = MenuStyle.titleFont; bossTitle.fontSize = 28
+        bossTitle.fontColor = CampaignStyle.paper; bossTitle.position.y = 19; bossPanel.addChild(bossTitle)
+        let rail = SKSpriteNode(color: UIColor(white: 0.2, alpha: 1), size: CGSize(width: 600, height: 12))
+        rail.position.y = -2; bossPanel.addChild(rail)
+        bossHealthFill.anchorPoint = CGPoint(x: 0, y: 0.5)
+        bossHealthFill.position = CGPoint(x: -300, y: -2); bossPanel.addChild(bossHealthFill)
+        bossStatus.fontName = MenuStyle.monoFont; bossStatus.fontSize = 16
+        bossStatus.fontColor = CampaignStyle.amber; bossStatus.position.y = -29; bossPanel.addChild(bossStatus)
+        addChild(bossPanel)
+    }
+
+    func updateBoss(_ boss: BossEnemy) {
+        bossPanel.isHidden = false
+        let title = "\(boss.encounter.title)  ·  \(boss.health) / \(boss.encounter.maxHealth)"
+        if bossTitle.text != title { bossTitle.text = title }
+        bossHealthFill.xScale = CGFloat(boss.health) / CGFloat(boss.encounter.maxHealth)
+        bossHealthFill.color = boss.isEnraged ? .systemRed : CampaignStyle.amber
+        if bossStatus.text != boss.status { bossStatus.text = boss.status }
     }
 
     required init?(coder aDecoder: NSCoder) {
@@ -162,32 +215,25 @@ class HUDNode: SKNode {
 
     func updateLives(_ lives: Int) {
         let text = "LIVES: \(lives)"
-        livesLabel.text = text
-        livesShadow.text = text
+        if livesLabel.text != text { livesLabel.text = text }
+        if livesShadow.text != text { livesShadow.text = text }
     }
 
     func updateHealth(_ health: Int, maxHealth: Int) {
-        let text = "CHOPPER HP \(health)/\(maxHealth)"
-        healthLabel.text = text
-        healthShadow.text = text
+        let text = "AIRFRAME \(health)/\(maxHealth)"
+        if healthLabel.text != text { healthLabel.text = text }
+        if healthShadow.text != text { healthShadow.text = text }
 
         let clampedMax = max(maxHealth, 1)
         let ratio = max(0, min(CGFloat(health) / CGFloat(clampedMax), 1))
-        let fullWidth = HUDNode.healthBarSize.width
-        let fillWidth = max(0, fullWidth * ratio)
-
-        let x = -fullWidth / 2 + fillWidth / 2
-        let path = CGPath(rect: CGRect(x: -fillWidth / 2, y: -HUDNode.healthBarSize.height / 2, width: fillWidth, height: HUDNode.healthBarSize.height), transform: nil)
-        healthBarFill.path = path
-        healthBarFill.position = CGPoint(x: x, y: healthBarFill.position.y)
-        healthBarFill.fillColor = ratio > 0.6 ? UIColor.systemGreen : (ratio > 0.3 ? UIColor.systemYellow : UIColor.systemRed)
-        healthBarFill.strokeColor = .clear
+        healthBarFill.xScale = ratio
+        healthBarFill.color = ratio > 0.6 ? .systemGreen : (ratio > 0.3 ? .systemYellow : .systemRed)
     }
 
     func updatePassengers(_ count: Int) {
         let text = "ONBOARD: \(count)/\(GameConfig.maxPassengers)"
-        passengersLabel.text = text
-        passengersShadow.text = text
+        if passengersLabel.text != text { passengersLabel.text = text }
+        if passengersShadow.text != text { passengersShadow.text = text }
     }
 
     func updateRescued(_ count: Int) {
@@ -202,8 +248,8 @@ class HUDNode: SKNode {
 
     func updateScore(_ score: Int) {
         let text = "SCORE: \(score)"
-        scoreLabel.text = text
-        scoreShadow.text = text
+        if scoreLabel.text != text { scoreLabel.text = text }
+        if scoreShadow.text != text { scoreShadow.text = text }
     }
 
     func updateDangerLevel(_ level: Int) {
@@ -217,14 +263,14 @@ class HUDNode: SKNode {
     }
 
     private func refreshDangerText() {
-        let text = "LEVEL \(currentLevel)   DANGER: \(currentDanger)"
-        dangerLabel.text = text
-        dangerShadow.text = text
+        let text = "SORTIE \(currentLevel)   DANGER: \(currentDanger)"
+        if dangerLabel.text != text { dangerLabel.text = text }
+        if dangerShadow.text != text { dangerShadow.text = text }
     }
 
     func showMessage(_ text: String, duration: TimeInterval = 2.0) {
-        messageLabel.text = text
-        messageShadow.text = text
+        if messageLabel.text != text { messageLabel.text = text }
+        if messageShadow.text != text { messageShadow.text = text }
 
         messageLabel.removeAllActions()
         messageShadow.removeAllActions()
@@ -326,8 +372,8 @@ class HUDNode: SKNode {
 
     /// Brief toast in the music slot, e.g. when the player pauses the soundtrack.
     func showMusicNotice(_ text: String) {
-        nowPlayingLabel.text = text
-        nowPlayingShadow.text = text
+        if nowPlayingLabel.text != text { nowPlayingLabel.text = text }
+        if nowPlayingShadow.text != text { nowPlayingShadow.text = text }
 
         let sequence = SKAction.sequence([
             SKAction.fadeIn(withDuration: 0.3),
@@ -343,26 +389,33 @@ class HUDNode: SKNode {
     /// Boost meter: draining orange while active, grey while recharging, cyan when ready.
     func updateBoost(fraction: CGFloat, isBoosting: Bool) {
         let ratio = max(0, min(fraction, 1))
-        let fullWidth = HUDNode.boostBarSize.width
-        let fillWidth = fullWidth * ratio
-        boostBarFill.path = CGPath(
-            rect: CGRect(x: -fillWidth / 2, y: -HUDNode.boostBarSize.height / 2, width: fillWidth, height: HUDNode.boostBarSize.height),
-            transform: nil
-        )
-        boostBarFill.position = CGPoint(x: boostBarFrame.position.x - fullWidth / 2 + fillWidth / 2, y: boostBarFrame.position.y)
+        boostBarFill.xScale = ratio
 
         let ready = !isBoosting && ratio >= 1
         let text = isBoosting ? "BOOST!" : (ready ? "BOOST READY" : "BOOST")
-        boostLabel.text = text
-        boostShadow.text = text
+        if boostLabel.text != text { boostLabel.text = text }
+        if boostShadow.text != text { boostShadow.text = text }
         if isBoosting {
-            boostBarFill.fillColor = UIColor(red: 1.0, green: 0.55, blue: 0.15, alpha: 1.0)
+            boostBarFill.color = UIColor(red: 1.0, green: 0.55, blue: 0.15, alpha: 1.0)
         } else if ready {
-            boostBarFill.fillColor = UIColor(red: 0.3, green: 0.9, blue: 1.0, alpha: 1.0)
+            boostBarFill.color = CampaignStyle.amber
         } else {
-            boostBarFill.fillColor = UIColor(white: 0.6, alpha: 1.0)
+            boostBarFill.color = UIColor(white: 0.6, alpha: 1.0)
         }
-        boostLabel.fontColor = ready || isBoosting ? boostBarFill.fillColor : .white
+        boostLabel.fontColor = ready || isBoosting ? boostBarFill.color : .white
+    }
+
+    func showRadio(_ text: String) {
+        if radioLabel.text != text { radioLabel.text = text }
+        radioLabel.removeAllActions()
+        radioLabel.run(.sequence([.fadeIn(withDuration: 0.3), .wait(forDuration: 6), .fadeOut(withDuration: 0.5)]))
+    }
+
+    func updateNavigation(task: String, delta: CGFloat, worldX: CGFloat) {
+        let arrow = abs(delta) < 90 ? "▼" : (delta < 0 ? "◀" : "▶")
+        let text = "\(task)  \(arrow) \(Int(abs(delta) / 10))m"
+        if navigationLabel.text != text { navigationLabel.text = text }
+        mapDot.position.x = sceneSize.width / 2 - 365 + max(0, min(GameConfig.worldWidth, worldX)) / GameConfig.worldWidth * 320
     }
 
     // MARK: - Private Helpers
@@ -381,7 +434,8 @@ class HUDNode: SKNode {
         boostBarFrame.position = position
         addChild(boostBarFrame)
 
-        boostBarFill.strokeColor = .clear
+        boostBarFill.anchorPoint = CGPoint(x: 0, y: 0.5)
+        boostBarFill.position = CGPoint(x: position.x - HUDNode.boostBarSize.width / 2, y: position.y)
         boostBarFill.zPosition = 1
         addChild(boostBarFill)
 
@@ -390,8 +444,8 @@ class HUDNode: SKNode {
 
     private func updateRescuedRemainingText() {
         let text = "RESCUED: \(currentRescued) / REMAINING: \(currentRemaining)"
-        rescuedLabel.text = text
-        rescuedShadow.text = text
+        if rescuedLabel.text != text { rescuedLabel.text = text }
+        if rescuedShadow.text != text { rescuedShadow.text = text }
     }
 
     private func configureHealthBar(position: CGPoint) {
@@ -410,7 +464,8 @@ class HUDNode: SKNode {
         healthBarFrame.zPosition = 0
         addChild(healthBarFrame)
 
-        healthBarFill.position = position
+        healthBarFill.anchorPoint = CGPoint(x: 0, y: 0.5)
+        healthBarFill.position = CGPoint(x: position.x - HUDNode.healthBarSize.width / 2, y: position.y)
         healthBarFill.zPosition = 1
         addChild(healthBarFill)
 
@@ -430,7 +485,7 @@ class HUDNode: SKNode {
         shadow.fontColor = .black
         shadow.horizontalAlignmentMode = alignment
         shadow.verticalAlignmentMode = .center
-        shadow.text = text
+        if shadow.text != text { shadow.text = text }
         shadow.position = CGPoint(
             x: position.x + HUDNode.shadowOffset,
             y: position.y - HUDNode.shadowOffset
@@ -441,10 +496,10 @@ class HUDNode: SKNode {
         // Foreground
         label.fontName = HUDNode.fontName
         label.fontSize = HUDNode.fontSize
-        label.fontColor = .white
+        label.fontColor = CampaignStyle.paper
         label.horizontalAlignmentMode = alignment
         label.verticalAlignmentMode = .center
-        label.text = text
+        if label.text != text { label.text = text }
         label.position = position
         label.zPosition = 1
         addChild(label)

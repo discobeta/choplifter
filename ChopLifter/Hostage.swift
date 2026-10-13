@@ -11,6 +11,24 @@ class Hostage: SKNode {
     private var leftArmNode: SKNode!
     private var rightArmNode: SKNode!
     private var isWaving = false
+    private static var visualTemplates: [SKNode] = []
+
+    /// Four shared, articulated looks replace thousands of individual vector details.
+    /// Warm these before the mission starts so opening a camp only copies small sprite rigs.
+    static func prepareVisuals(in view: SKView) {
+        guard visualTemplates.isEmpty else { return }
+        for index in 0..<4 {
+            let person = Hostage(lookIndex: index)
+            for joint in [person.leftLegNode!, person.rightLegNode!, person.leftArmNode!,
+                          person.rightArmNode!, person.headNode!] {
+                Effects.flattenArtwork(in: joint, using: view)
+            }
+            Effects.flattenArtwork(in: person.torsoNode, using: view,
+                                   preserving: [person.leftArmNode, person.rightArmNode, person.headNode])
+            person.spriteRoot.removeFromParent()
+            visualTemplates.append(person.spriteRoot)
+        }
+    }
 
     // MARK: - Properties
     var state: HostageState = .inBuilding
@@ -22,9 +40,25 @@ class Hostage: SKNode {
 
     override init() {
         super.init()
-        buildVisual()
+        if let template = Self.visualTemplates.randomElement() {
+            spriteRoot = template.copy() as? SKNode
+            addChild(spriteRoot)
+            torsoNode = spriteRoot.childNode(withName: "torso")
+            leftLegNode = spriteRoot.childNode(withName: "leftLeg")
+            rightLegNode = spriteRoot.childNode(withName: "rightLeg")
+            leftArmNode = torsoNode.childNode(withName: "leftArm")
+            rightArmNode = torsoNode.childNode(withName: "rightArm")
+            headNode = torsoNode.childNode(withName: "head")
+        } else {
+            buildVisual()
+        }
         isHidden = true
         zPosition = 2
+    }
+
+    private init(lookIndex: Int) {
+        super.init()
+        buildVisual(lookIndex: lookIndex)
     }
 
     required init?(coder aDecoder: NSCoder) {
@@ -33,209 +67,201 @@ class Hostage: SKNode {
 
     // MARK: - Visual setup
 
-    private enum Headgear: CaseIterable {
-        case helmet, cap, bandana, bare
-    }
-
-    /// Randomised outfit so a crowd of hostages doesn't look like clones.
+    /// Faded prison clothing, varied complexions and unkempt hair distinguish rescued POWs.
     private struct Look {
         let skin: UIColor
         let hair: UIColor
         let shirt: UIColor
         let pants: UIColor
-        let headgear: Headgear
+        let striped: Bool
+        let rolledSleeves: Bool
+        let stubble: Bool
 
-        static func random() -> Look {
+        static func random(outfitIndex: Int? = nil) -> Look {
             let skins = [
-                UIColor(red: 0.96, green: 0.82, blue: 0.66, alpha: 1.0),
-                UIColor(red: 0.85, green: 0.66, blue: 0.48, alpha: 1.0),
-                UIColor(red: 0.60, green: 0.42, blue: 0.28, alpha: 1.0)
+                UIColor(red: 0.84, green: 0.70, blue: 0.54, alpha: 1),
+                UIColor(red: 0.71, green: 0.53, blue: 0.37, alpha: 1),
+                UIColor(red: 0.48, green: 0.35, blue: 0.25, alpha: 1)
             ]
             let hairs = [
-                UIColor(red: 0.16, green: 0.10, blue: 0.06, alpha: 1.0),
-                UIColor(red: 0.45, green: 0.28, blue: 0.14, alpha: 1.0),
-                UIColor(red: 0.82, green: 0.68, blue: 0.36, alpha: 1.0),
-                UIColor(red: 0.30, green: 0.30, blue: 0.32, alpha: 1.0)
+                UIColor(red: 0.17, green: 0.13, blue: 0.10, alpha: 1),
+                UIColor(red: 0.31, green: 0.23, blue: 0.16, alpha: 1),
+                UIColor(red: 0.43, green: 0.39, blue: 0.30, alpha: 1),
+                UIColor(red: 0.34, green: 0.33, blue: 0.30, alpha: 1)
             ]
-            let shirts = [
-                UIColor(red: 0.42, green: 0.50, blue: 0.28, alpha: 1.0),   // olive
-                UIColor(red: 0.78, green: 0.70, blue: 0.50, alpha: 1.0),   // khaki
-                UIColor(red: 0.92, green: 0.92, blue: 0.88, alpha: 1.0),   // white tee
-                UIColor(red: 0.30, green: 0.44, blue: 0.70, alpha: 1.0),   // blue
-                UIColor(red: 0.72, green: 0.30, blue: 0.24, alpha: 1.0)    // rust
+            let outfits: [(shirt: UIColor, pants: UIColor, striped: Bool)] = [
+                (.init(red: 0.57, green: 0.53, blue: 0.40, alpha: 1),
+                 .init(red: 0.39, green: 0.37, blue: 0.29, alpha: 1), false),
+                (.init(red: 0.32, green: 0.34, blue: 0.32, alpha: 1),
+                 .init(red: 0.25, green: 0.27, blue: 0.25, alpha: 1), false),
+                (.init(red: 0.57, green: 0.46, blue: 0.43, alpha: 1),
+                 .init(red: 0.47, green: 0.40, blue: 0.37, alpha: 1), true),
+                (.init(red: 0.62, green: 0.60, blue: 0.52, alpha: 1),
+                 .init(red: 0.38, green: 0.39, blue: 0.35, alpha: 1), false)
             ]
-            let pants = [
-                UIColor(red: 0.30, green: 0.38, blue: 0.22, alpha: 1.0),
-                UIColor(red: 0.62, green: 0.52, blue: 0.36, alpha: 1.0),
-                UIColor(red: 0.22, green: 0.26, blue: 0.40, alpha: 1.0)
-            ]
-            return Look(
-                skin: skins.randomElement()!,
-                hair: hairs.randomElement()!,
-                shirt: shirts.randomElement()!,
-                pants: pants.randomElement()!,
-                headgear: Headgear.allCases.randomElement()!
-            )
+            let outfit = outfitIndex.map { outfits[$0] } ?? outfits.randomElement()!
+            return Look(skin: skins.randomElement()!, hair: hairs.randomElement()!,
+                        shirt: outfit.shirt, pants: outfit.pants, striped: outfit.striped,
+                        rolledSleeves: Bool.random(), stubble: Bool.random())
         }
     }
 
-    private func buildVisual() {
+    private func buildVisual(lookIndex: Int? = nil) {
         spriteRoot = SKNode()
+        spriteRoot.name = "prisonerVisual"
         spriteRoot.zPosition = 1
         addChild(spriteRoot)
 
-        let look = Look.random()
-        let outline = UIColor(red: 0.12, green: 0.09, blue: 0.08, alpha: 1.0)
-        let bootColor = UIColor(red: 0.16, green: 0.12, blue: 0.09, alpha: 1.0)
+        let look = Look.random(outfitIndex: lookIndex)
+        let outline = UIColor(red: 0.18, green: 0.17, blue: 0.13, alpha: 1)
+        let rubber = UIColor(red: 0.16, green: 0.17, blue: 0.15, alpha: 1)
+        let fadedThread = UIColor(red: 0.75, green: 0.71, blue: 0.60, alpha: 0.55)
 
-        // Ground shadow.
-        let shadow = SKShapeNode(ellipseOf: CGSize(width: 14, height: 4))
-        shadow.fillColor = UIColor(white: 0.0, alpha: 0.35)
+        func line(_ points: [CGPoint], color: UIColor, width: CGFloat = 0.45) -> SKShapeNode {
+            let path = CGMutablePath()
+            if let first = points.first {
+                path.move(to: first)
+                for point in points.dropFirst() { path.addLine(to: point) }
+            }
+            let node = SKShapeNode(path: path)
+            node.strokeColor = color; node.lineWidth = width
+            node.lineCap = .round; node.lineJoin = .round
+            return node
+        }
+
+        let shadow = SKShapeNode(ellipseOf: CGSize(width: 11, height: 2.5))
+        shadow.fillColor = UIColor(white: 0, alpha: 0.25)
         shadow.strokeColor = .clear
-        shadow.position = CGPoint(x: 0, y: -13)
+        shadow.position = CGPoint(x: 0, y: -13.2)
         shadow.zPosition = -1
         spriteRoot.addChild(shadow)
 
-        // Legs swing from the hip; boots ride along as children.
+        // Loose trousers end above exposed ankles and thin rubber sandals.
         func makeLeg(x: CGFloat) -> SKNode {
-            let leg = SKSpriteNode(color: look.pants, size: CGSize(width: 3.6, height: 8.5))
-            leg.anchorPoint = CGPoint(x: 0.5, y: 1)
+            let leg = SKNode()
             leg.position = CGPoint(x: x, y: -4)
-            let boot = SKSpriteNode(color: bootColor, size: CGSize(width: 4.4, height: 2.6))
-            boot.position = CGPoint(x: 0.4, y: -8.5)
-            leg.addChild(boot)
+            let trousers = SKShapeNode(rectOf: CGSize(width: 3.1, height: 7.7), cornerRadius: 0.6)
+            trousers.position.y = -3.85
+            trousers.fillColor = look.pants; trousers.strokeColor = outline; trousers.lineWidth = 0.4
+            leg.addChild(trousers)
+            if look.striped {
+                for stripeX: CGFloat in [-0.7, 0.6] {
+                    leg.addChild(line([CGPoint(x: stripeX, y: -0.5), CGPoint(x: stripeX, y: -7.1)],
+                                      color: fadedThread, width: 0.35))
+                }
+            }
+            let foot = SKShapeNode(rectOf: CGSize(width: 3.5, height: 1.9), cornerRadius: 0.6)
+            foot.position = CGPoint(x: 0.3, y: -8.35)
+            foot.fillColor = look.skin; foot.strokeColor = .clear
+            leg.addChild(foot)
+            let sole = SKSpriteNode(color: rubber, size: CGSize(width: 4, height: 0.8))
+            sole.position = CGPoint(x: 0.4, y: -9.4)
+            leg.addChild(sole)
+            leg.addChild(line([CGPoint(x: -0.5, y: -8), CGPoint(x: 0.4, y: -9.1),
+                              CGPoint(x: 1.4, y: -8.2)], color: rubber, width: 0.55))
             return leg
         }
-        leftLegNode = makeLeg(x: -2)
-        rightLegNode = makeLeg(x: 2)
+        leftLegNode = makeLeg(x: -1.8)
+        rightLegNode = makeLeg(x: 1.8)
         rightLegNode.zPosition = -0.2
-        spriteRoot.addChild(leftLegNode)
-        spriteRoot.addChild(rightLegNode)
+        spriteRoot.addChild(leftLegNode); spriteRoot.addChild(rightLegNode)
 
-        // Torso: shirt with a belt and a collar.
         torsoNode = SKNode()
+        torsoNode.zRotation = -0.045
         spriteRoot.addChild(torsoNode)
-        let shirt = SKShapeNode(rectOf: CGSize(width: 9.5, height: 9.5), cornerRadius: 2)
-        shirt.fillColor = look.shirt
-        shirt.strokeColor = outline
-        shirt.lineWidth = 0.8
+        let shirtPath = CGMutablePath()
+        shirtPath.move(to: CGPoint(x: -3.5, y: 4.6))
+        shirtPath.addLine(to: CGPoint(x: 3.5, y: 4.6))
+        shirtPath.addLine(to: CGPoint(x: 4, y: -4.6))
+        shirtPath.addLine(to: CGPoint(x: 1.9, y: -4.1))
+        shirtPath.addLine(to: CGPoint(x: 0.6, y: -4.8))
+        shirtPath.addLine(to: CGPoint(x: -1.2, y: -4.3))
+        shirtPath.addLine(to: CGPoint(x: -3.9, y: -4.7))
+        shirtPath.closeSubpath()
+        let shirt = SKShapeNode(path: shirtPath)
+        shirt.fillColor = look.shirt; shirt.strokeColor = outline; shirt.lineWidth = 0.5
         torsoNode.addChild(shirt)
-        let belt = SKSpriteNode(color: outline, size: CGSize(width: 9.5, height: 1.6))
-        belt.position = CGPoint(x: 0, y: -4)
-        torsoNode.addChild(belt)
-        let buckle = SKSpriteNode(color: UIColor(red: 0.85, green: 0.70, blue: 0.30, alpha: 1.0), size: CGSize(width: 1.8, height: 1.6))
-        buckle.position = belt.position
-        buckle.zPosition = 0.1
-        torsoNode.addChild(buckle)
-        let collar = SKShapeNode(path: {
-            let p = CGMutablePath()
-            p.move(to: CGPoint(x: -2.5, y: 4.7))
-            p.addLine(to: CGPoint(x: 0, y: 2.6))
-            p.addLine(to: CGPoint(x: 2.5, y: 4.7))
-            return p
-        }())
-        collar.strokeColor = outline
-        collar.lineWidth = 0.8
-        torsoNode.addChild(collar)
+        if look.striped {
+            for x: CGFloat in [-2.6, -0.9, 0.9, 2.6] {
+                torsoNode.addChild(line([CGPoint(x: x, y: 3.7), CGPoint(x: x, y: -3.7)],
+                                       color: fadedThread, width: 0.55))
+            }
+        }
+        torsoNode.addChild(line([CGPoint(x: -2.2, y: 4.5), CGPoint(x: 0, y: 2.4),
+                                 CGPoint(x: 2.2, y: 4.5)], color: outline, width: 0.55))
+        torsoNode.addChild(line([CGPoint(x: 0, y: 2.4), CGPoint(x: 0.3, y: -2.8)],
+                               color: outline.withAlphaComponent(0.5)))
 
-        // Arms hang from the shoulders; hands are skin-toned.
+        // Small fabric repair and worn seams read as captivity clothing at close range.
+        let patch = SKShapeNode(rectOf: CGSize(width: 2.5, height: 2), cornerRadius: 0.15)
+        patch.position = CGPoint(x: -1.8, y: -1.4); patch.zRotation = 0.12
+        patch.fillColor = UIColor(red: 0.39, green: 0.37, blue: 0.30, alpha: 0.8)
+        patch.strokeColor = fadedThread; patch.lineWidth = 0.3
+        torsoNode.addChild(patch)
+        torsoNode.addChild(line([CGPoint(x: 1, y: -3.3), CGPoint(x: 2.5, y: -3.7),
+                                 CGPoint(x: 3.2, y: -3.3)], color: fadedThread))
+
         func makeArm(x: CGFloat) -> SKNode {
-            let arm = SKSpriteNode(color: look.shirt, size: CGSize(width: 2.8, height: 7.5))
-            arm.anchorPoint = CGPoint(x: 0.5, y: 1)
-            arm.position = CGPoint(x: x, y: 3.6)
-            let hand = SKSpriteNode(color: look.skin, size: CGSize(width: 2.8, height: 2.4))
-            hand.position = CGPoint(x: 0, y: -8.2)
+            let arm = SKNode()
+            arm.position = CGPoint(x: x, y: 3.5)
+            let skin = SKShapeNode(rectOf: CGSize(width: 2.1, height: 8), cornerRadius: 0.85)
+            skin.position.y = -4.1; skin.fillColor = look.skin; skin.strokeColor = .clear
+            arm.addChild(skin)
+            let sleeveLength: CGFloat = look.rolledSleeves ? 4.3 : 6.6
+            let sleeve = SKShapeNode(rectOf: CGSize(width: 2.7, height: sleeveLength), cornerRadius: 0.6)
+            sleeve.position.y = -sleeveLength / 2
+            sleeve.fillColor = look.shirt; sleeve.strokeColor = outline; sleeve.lineWidth = 0.4
+            arm.addChild(sleeve)
+            arm.addChild(line([CGPoint(x: -1, y: -sleeveLength + 0.6),
+                              CGPoint(x: 1, y: -sleeveLength + 0.6)], color: fadedThread))
+            let hand = SKShapeNode(ellipseOf: CGSize(width: 2.1, height: 2.2))
+            hand.position.y = -8.1; hand.fillColor = look.skin; hand.strokeColor = .clear
             arm.addChild(hand)
             return arm
         }
-        leftArmNode = makeArm(x: -5.6)
-        rightArmNode = makeArm(x: 5.6)
+        leftArmNode = makeArm(x: -4.5)
+        rightArmNode = makeArm(x: 4.5)
         leftArmNode.zPosition = -0.1
-        torsoNode.addChild(leftArmNode)
-        torsoNode.addChild(rightArmNode)
+        torsoNode.addChild(leftArmNode); torsoNode.addChild(rightArmNode)
 
-        // Head with a face, plus hair or headgear.
+        // Bare head, subdued expression and uneven hair replace military headgear.
         headNode = SKNode()
-        headNode.position = CGPoint(x: 0, y: 8.6)
+        headNode.position = CGPoint(x: 0.35, y: 8.6)
         torsoNode.addChild(headNode)
-        let face = SKShapeNode(circleOfRadius: 4.2)
-        face.fillColor = look.skin
-        face.strokeColor = outline
-        face.lineWidth = 0.8
+        let neck = SKSpriteNode(color: look.skin, size: CGSize(width: 2.4, height: 2.5))
+        neck.position.y = -3.5; headNode.addChild(neck)
+        let face = SKShapeNode(ellipseOf: CGSize(width: 6.7, height: 7.6))
+        face.fillColor = look.skin; face.strokeColor = outline; face.lineWidth = 0.45
         headNode.addChild(face)
-        let eye = SKSpriteNode(color: outline, size: CGSize(width: 1.2, height: 1.4))
-        eye.position = CGPoint(x: 1.8, y: 0.4)
-        eye.zPosition = 0.2
-        headNode.addChild(eye)
-
-        switch look.headgear {
-        case .helmet:
-            let helmet = SKShapeNode(path: {
-                let p = CGMutablePath()
-                p.addArc(center: CGPoint(x: 0, y: 0.6), radius: 5, startAngle: 0, endAngle: .pi, clockwise: false)
-                p.closeSubpath()
-                return p
-            }())
-            helmet.fillColor = UIColor(red: 0.34, green: 0.44, blue: 0.24, alpha: 1.0)
-            helmet.strokeColor = outline
-            helmet.lineWidth = 0.8
-            helmet.zPosition = 0.3
-            headNode.addChild(helmet)
-            let brim = SKSpriteNode(color: UIColor(red: 0.26, green: 0.34, blue: 0.18, alpha: 1.0), size: CGSize(width: 11, height: 1.6))
-            brim.position = CGPoint(x: 0, y: 0.6)
-            brim.zPosition = 0.3
-            headNode.addChild(brim)
-        case .cap:
-            let crown = SKShapeNode(path: {
-                let p = CGMutablePath()
-                p.addArc(center: CGPoint(x: 0, y: 1.2), radius: 4.3, startAngle: 0, endAngle: .pi, clockwise: false)
-                p.closeSubpath()
-                return p
-            }())
-            crown.fillColor = UIColor(red: 0.72, green: 0.24, blue: 0.20, alpha: 1.0)
-            crown.strokeColor = outline
-            crown.lineWidth = 0.8
-            crown.zPosition = 0.3
-            headNode.addChild(crown)
-            let peak = SKSpriteNode(color: UIColor(red: 0.55, green: 0.16, blue: 0.14, alpha: 1.0), size: CGSize(width: 5, height: 1.4))
-            peak.position = CGPoint(x: 4.5, y: 1.2)
-            peak.zPosition = 0.3
-            headNode.addChild(peak)
-        case .bandana:
-            let band = SKSpriteNode(color: UIColor(red: 0.20, green: 0.40, blue: 0.70, alpha: 1.0), size: CGSize(width: 9, height: 2.2))
-            band.position = CGPoint(x: 0, y: 2.4)
-            band.zPosition = 0.3
-            headNode.addChild(band)
-            let tail = SKSpriteNode(color: band.color, size: CGSize(width: 3.5, height: 1.4))
-            tail.position = CGPoint(x: -5.2, y: 1.6)
-            tail.zRotation = -0.5
-            tail.zPosition = 0.3
-            headNode.addChild(tail)
-            let hair = SKShapeNode(path: {
-                let p = CGMutablePath()
-                p.addArc(center: CGPoint(x: 0, y: 1.6), radius: 4.2, startAngle: 0, endAngle: .pi, clockwise: false)
-                p.closeSubpath()
-                return p
-            }())
-            hair.fillColor = look.hair
-            hair.strokeColor = .clear
-            hair.zPosition = 0.25
-            headNode.addChild(hair)
-        case .bare:
-            let hair = SKShapeNode(path: {
-                let p = CGMutablePath()
-                p.addArc(center: CGPoint(x: 0, y: 0.8), radius: 4.4, startAngle: -0.15, endAngle: .pi + 0.15, clockwise: false)
-                p.closeSubpath()
-                return p
-            }())
-            hair.fillColor = look.hair
-            hair.strokeColor = outline
-            hair.lineWidth = 0.8
-            hair.zPosition = 0.3
-            headNode.addChild(hair)
+        headNode.addChild(line([CGPoint(x: 1.1, y: 0.7), CGPoint(x: 2.2, y: 0.5)],
+                              color: outline, width: 0.55))
+        headNode.addChild(line([CGPoint(x: 1.1, y: -1.9), CGPoint(x: 2, y: -2)],
+                              color: outline.withAlphaComponent(0.65), width: 0.4))
+        if look.stubble {
+            let stubble = SKShapeNode(ellipseOf: CGSize(width: 4.9, height: 2.7))
+            stubble.position = CGPoint(x: 0.2, y: -1.8)
+            stubble.fillColor = look.hair.withAlphaComponent(0.22); stubble.strokeColor = .clear
+            headNode.addChild(stubble)
         }
+        let hairPath = CGMutablePath()
+        let hairPoints = [CGPoint(x: -3.1, y: 0.8), CGPoint(x: -3.4, y: 2.8),
+                          CGPoint(x: -2, y: 3.6), CGPoint(x: -1.1, y: 4),
+                          CGPoint(x: 0, y: 3.5), CGPoint(x: 1.1, y: 3.9),
+                          CGPoint(x: 2.9, y: 2.7), CGPoint(x: 3.1, y: 1.9),
+                          CGPoint(x: 1.3, y: 2.4), CGPoint(x: -0.5, y: 2.6),
+                          CGPoint(x: -2, y: 1.7)]
+        hairPath.addLines(between: hairPoints); hairPath.closeSubpath()
+        let hair = SKShapeNode(path: hairPath)
+        hair.fillColor = look.hair; hair.strokeColor = .clear
+        headNode.addChild(hair)
 
-        spriteRoot.setScale(1.15)
+        spriteRoot.setScale(GameConfig.hostageVisualScale)
+        spriteRoot.position.y = 13.8 * GameConfig.hostageVisualScale - GameConfig.hostageSize.height / 2
+        torsoNode.name = "torso"
+        leftLegNode.name = "leftLeg"; rightLegNode.name = "rightLeg"
+        leftArmNode.name = "leftArm"; rightArmNode.name = "rightArm"
+        headNode.name = "head"
+        rightArmNode.zPosition = 0.1; headNode.zPosition = 0.1
     }
 
     // MARK: - Animation
@@ -313,7 +339,12 @@ class Hostage: SKNode {
             }
 
         case .walking:
-            guard let heliPos = helicopterPosition else { return }
+            guard let heliPos = helicopterPosition, helicopterCanBoard else {
+                state = .released
+                physicsBody?.velocity.dx = 0
+                standStill()
+                return
+            }
 
             let direction: CGFloat = heliPos.x > position.x ? 1.0 : -1.0
             let moveSpeed = GameConfig.hostageWalkSpeed

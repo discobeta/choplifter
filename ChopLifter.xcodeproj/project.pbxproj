@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		507E3FA9F4879B9EFBBC8FE1 /* MusicCollectionScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26DAA976079B2F535F545CD3 /* MusicCollectionScene.swift */; };
+		6AA6464D71C3C0067663C779 /* all-along-the-watchtower-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = FD520F30095D00BDBD04F4C0 /* all-along-the-watchtower-8bit.mp3 */; };
 		AA00000000000000000001B1 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000001 /* AppDelegate.swift */; };
 		AA0000000000000000000201B1 /* proud-mary-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000201 /* proud-mary-8bit.mp3 */; };
 		AA0000000000000000000202B1 /* green-river-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000202 /* green-river-8bit.mp3 */; };
@@ -16,15 +18,6 @@
 		AA0000000000000000000206B1 /* the-final-countdown-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000206 /* the-final-countdown-8bit.mp3 */; };
 		AA0000000000000000000207B1 /* eye-of-the-tiger-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000207 /* eye-of-the-tiger-8bit.mp3 */; };
 		AA00000000000000000002B1 /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* GameViewController.swift */; };
-		AA00000000000000000003B1 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000003 /* Constants.swift */; };
-		AA00000000000000000004B1 /* InputManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000004 /* InputManager.swift */; };
-		AA00000000000000000005B1 /* DifficultyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000005 /* DifficultyManager.swift */; };
-		AA00000000000000000006B1 /* HUDNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000006 /* HUDNode.swift */; };
-		AA00000000000000000007B1 /* Helicopter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000007 /* Helicopter.swift */; };
-		AA00000000000000000008B1 /* Hostage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000008 /* Hostage.swift */; };
-		AA00000000000000000009B1 /* Barracks.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000009 /* Barracks.swift */; };
-		AA0000000000000000000AB1 /* Tank.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000A /* Tank.swift */; };
-		AA0000000000000000000BB1 /* Jet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000B /* Jet.swift */; };
 		AA0000000000000000000301B1 /* Island.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000301 /* Island.swift */; };
 		AA0000000000000000000302B1 /* Boat.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000302 /* Boat.swift */; };
 		AA0000000000000000000303B1 /* Warship.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000303 /* Warship.swift */; };
@@ -35,6 +28,15 @@
 		AA0000000000000000000308B1 /* ProfileScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000308 /* ProfileScene.swift */; };
 		AA0000000000000000000309B1 /* LevelSelectScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000309 /* LevelSelectScene.swift */; };
 		AA0000000000000000000310B1 /* Badges.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000310 /* Badges.swift */; };
+		AA00000000000000000003B1 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000003 /* Constants.swift */; };
+		AA00000000000000000004B1 /* InputManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000004 /* InputManager.swift */; };
+		AA00000000000000000005B1 /* DifficultyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000005 /* DifficultyManager.swift */; };
+		AA00000000000000000006B1 /* HUDNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000006 /* HUDNode.swift */; };
+		AA00000000000000000007B1 /* Helicopter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000007 /* Helicopter.swift */; };
+		AA00000000000000000008B1 /* Hostage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000008 /* Hostage.swift */; };
+		AA00000000000000000009B1 /* Barracks.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000009 /* Barracks.swift */; };
+		AA0000000000000000000AB1 /* Tank.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000A /* Tank.swift */; };
+		AA0000000000000000000BB1 /* Jet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000B /* Jet.swift */; };
 		AA0000000000000000000CB1 /* Base.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000C /* Base.swift */; };
 		AA0000000000000000000DB1 /* Bullet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000D /* Bullet.swift */; };
 		AA0000000000000000000EB1 /* MenuScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000E /* MenuScene.swift */; };
@@ -44,11 +46,16 @@
 		AA00000000000000000012B1 /* MusicManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000013 /* MusicManager.swift */; };
 		AA00000000000000000013B1 /* fortunate-son.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000014 /* fortunate-son.mp3 */; };
 		AA00000000000000000015B1 /* LevelTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* LevelTheme.swift */; };
-		AA00000000000000000016B1 /* Rotor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000016 /* Rotor.swift */; };
 		AA00000000000000000017B1 /* Effects.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000017 /* Effects.swift */; };
+		AC21DFEDD6E680022178A38C /* BossEnemy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D125B29BB529CAF0CFD323 /* BossEnemy.swift */; };
+		BD0000000000000000000000 /* Campaign.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000000 /* Campaign.swift */; };
+		BD0000000000000000000001 /* MissionBriefingScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000001 /* MissionBriefingScene.swift */; };
+		C2BFD8620C07257B3946ECFA /* take-on-me-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 14D5C8BF026681C06E721D96 /* take-on-me-8bit.mp3 */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		14D5C8BF026681C06E721D96 /* take-on-me-8bit.mp3 */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = audio.mp3; path = "take-on-me-8bit.mp3"; sourceTree = "<group>"; };
+		26DAA976079B2F535F545CD3 /* MusicCollectionScene.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MusicCollectionScene.swift; sourceTree = "<group>"; };
 		AA0000000000000000000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		AA0000000000000000000002 /* GameViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewController.swift; sourceTree = "<group>"; };
 		AA0000000000000000000003 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
@@ -60,16 +67,6 @@
 		AA0000000000000000000009 /* Barracks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Barracks.swift; sourceTree = "<group>"; };
 		AA000000000000000000000A /* Tank.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tank.swift; sourceTree = "<group>"; };
 		AA000000000000000000000B /* Jet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Jet.swift; sourceTree = "<group>"; };
-		AA0000000000000000000301 /* Island.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Island.swift; sourceTree = "<group>"; };
-		AA0000000000000000000302 /* Boat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Boat.swift; sourceTree = "<group>"; };
-		AA0000000000000000000303 /* Warship.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Warship.swift; sourceTree = "<group>"; };
-		AA0000000000000000000304 /* Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Profile.swift; sourceTree = "<group>"; };
-		AA0000000000000000000305 /* MenuInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuInput.swift; sourceTree = "<group>"; };
-		AA0000000000000000000306 /* RankInsigniaNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RankInsigniaNode.swift; sourceTree = "<group>"; };
-		AA0000000000000000000307 /* PromotionScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromotionScene.swift; sourceTree = "<group>"; };
-		AA0000000000000000000308 /* ProfileScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileScene.swift; sourceTree = "<group>"; };
-		AA0000000000000000000309 /* LevelSelectScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LevelSelectScene.swift; sourceTree = "<group>"; };
-		AA0000000000000000000310 /* Badges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Badges.swift; sourceTree = "<group>"; };
 		AA000000000000000000000C /* Base.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Base.swift; sourceTree = "<group>"; };
 		AA000000000000000000000D /* Bullet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bullet.swift; sourceTree = "<group>"; };
 		AA000000000000000000000E /* MenuScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuScene.swift; sourceTree = "<group>"; };
@@ -80,7 +77,6 @@
 		AA0000000000000000000013 /* MusicManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicManager.swift; sourceTree = "<group>"; };
 		AA0000000000000000000014 /* fortunate-son.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "fortunate-son.mp3"; sourceTree = "<group>"; };
 		AA0000000000000000000015 /* LevelTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LevelTheme.swift; sourceTree = "<group>"; };
-		AA0000000000000000000016 /* Rotor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rotor.swift; sourceTree = "<group>"; };
 		AA0000000000000000000017 /* Effects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Effects.swift; sourceTree = "<group>"; };
 		AA0000000000000000000020 /* ChopLifter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ChopLifter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000201 /* proud-mary-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "proud-mary-8bit.mp3"; sourceTree = "<group>"; };
@@ -90,6 +86,20 @@
 		AA0000000000000000000205 /* carry-on-wayward-son-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "carry-on-wayward-son-8bit.mp3"; sourceTree = "<group>"; };
 		AA0000000000000000000206 /* the-final-countdown-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "the-final-countdown-8bit.mp3"; sourceTree = "<group>"; };
 		AA0000000000000000000207 /* eye-of-the-tiger-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "eye-of-the-tiger-8bit.mp3"; sourceTree = "<group>"; };
+		AA0000000000000000000301 /* Island.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Island.swift; sourceTree = "<group>"; };
+		AA0000000000000000000302 /* Boat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Boat.swift; sourceTree = "<group>"; };
+		AA0000000000000000000303 /* Warship.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Warship.swift; sourceTree = "<group>"; };
+		AA0000000000000000000304 /* Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Profile.swift; sourceTree = "<group>"; };
+		AA0000000000000000000305 /* MenuInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuInput.swift; sourceTree = "<group>"; };
+		AA0000000000000000000306 /* RankInsigniaNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RankInsigniaNode.swift; sourceTree = "<group>"; };
+		AA0000000000000000000307 /* PromotionScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromotionScene.swift; sourceTree = "<group>"; };
+		AA0000000000000000000308 /* ProfileScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileScene.swift; sourceTree = "<group>"; };
+		AA0000000000000000000309 /* LevelSelectScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LevelSelectScene.swift; sourceTree = "<group>"; };
+		AA0000000000000000000310 /* Badges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Badges.swift; sourceTree = "<group>"; };
+		B3D125B29BB529CAF0CFD323 /* BossEnemy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BossEnemy.swift; sourceTree = "<group>"; };
+		BC0000000000000000000000 /* Campaign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Campaign.swift; sourceTree = "<group>"; };
+		BC0000000000000000000001 /* MissionBriefingScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissionBriefingScene.swift; sourceTree = "<group>"; };
+		FD520F30095D00BDBD04F4C0 /* all-along-the-watchtower-8bit.mp3 */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = audio.mp3; path = "all-along-the-watchtower-8bit.mp3"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -117,6 +127,8 @@
 				AA0000000000000000000001 /* AppDelegate.swift */,
 				AA0000000000000000000002 /* GameViewController.swift */,
 				AA0000000000000000000003 /* Constants.swift */,
+				BC0000000000000000000001 /* MissionBriefingScene.swift */,
+				BC0000000000000000000000 /* Campaign.swift */,
 				AA0000000000000000000004 /* InputManager.swift */,
 				AA0000000000000000000005 /* DifficultyManager.swift */,
 				AA0000000000000000000006 /* HUDNode.swift */,
@@ -141,7 +153,6 @@
 				AA000000000000000000000F /* GameScene.swift */,
 				AA0000000000000000000010 /* GameOverScene.swift */,
 				AA0000000000000000000015 /* LevelTheme.swift */,
-				AA0000000000000000000016 /* Rotor.swift */,
 				AA0000000000000000000017 /* Effects.swift */,
 				AA0000000000000000000013 /* MusicManager.swift */,
 				AA0000000000000000000011 /* Assets.xcassets */,
@@ -154,6 +165,10 @@
 				AA0000000000000000000206 /* the-final-countdown-8bit.mp3 */,
 				AA0000000000000000000207 /* eye-of-the-tiger-8bit.mp3 */,
 				AA0000000000000000000012 /* Info.plist */,
+				26DAA976079B2F535F545CD3 /* MusicCollectionScene.swift */,
+				FD520F30095D00BDBD04F4C0 /* all-along-the-watchtower-8bit.mp3 */,
+				14D5C8BF026681C06E721D96 /* take-on-me-8bit.mp3 */,
+				B3D125B29BB529CAF0CFD323 /* BossEnemy.swift */,
 			);
 			path = ChopLifter;
 			sourceTree = "<group>";
@@ -233,6 +248,8 @@
 				AA0000000000000000000205B1 /* carry-on-wayward-son-8bit.mp3 in Resources */,
 				AA0000000000000000000206B1 /* the-final-countdown-8bit.mp3 in Resources */,
 				AA0000000000000000000207B1 /* eye-of-the-tiger-8bit.mp3 in Resources */,
+				6AA6464D71C3C0067663C779 /* all-along-the-watchtower-8bit.mp3 in Resources */,
+				C2BFD8620C07257B3946ECFA /* take-on-me-8bit.mp3 in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -246,6 +263,8 @@
 				AA00000000000000000001B1 /* AppDelegate.swift in Sources */,
 				AA00000000000000000002B1 /* GameViewController.swift in Sources */,
 				AA00000000000000000003B1 /* Constants.swift in Sources */,
+				BD0000000000000000000001 /* MissionBriefingScene.swift in Sources */,
+				BD0000000000000000000000 /* Campaign.swift in Sources */,
 				AA00000000000000000004B1 /* InputManager.swift in Sources */,
 				AA00000000000000000005B1 /* DifficultyManager.swift in Sources */,
 				AA00000000000000000006B1 /* HUDNode.swift in Sources */,
@@ -265,7 +284,6 @@
 				AA0000000000000000000309B1 /* LevelSelectScene.swift in Sources */,
 				AA0000000000000000000310B1 /* Badges.swift in Sources */,
 				AA00000000000000000015B1 /* LevelTheme.swift in Sources */,
-				AA00000000000000000016B1 /* Rotor.swift in Sources */,
 				AA00000000000000000017B1 /* Effects.swift in Sources */,
 				AA0000000000000000000CB1 /* Base.swift in Sources */,
 				AA0000000000000000000DB1 /* Bullet.swift in Sources */,
@@ -273,6 +291,8 @@
 				AA0000000000000000000FB1 /* GameScene.swift in Sources */,
 				AA00000000000000000010B1 /* GameOverScene.swift in Sources */,
 				AA00000000000000000012B1 /* MusicManager.swift in Sources */,
+				507E3FA9F4879B9EFBBC8FE1 /* MusicCollectionScene.swift in Sources */,
+				AC21DFEDD6E680022178A38C /* BossEnemy.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -399,6 +419,7 @@
 		AA00000000000000000F0012 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = VMRMC7635R;
@@ -410,7 +431,6 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				PRODUCT_BUNDLE_IDENTIFIER = com.choplifter.game;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -422,6 +442,7 @@
 		AA00000000000000000F0013 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = VMRMC7635R;
@@ -433,7 +454,6 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				PRODUCT_BUNDLE_IDENTIFIER = com.choplifter.game;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

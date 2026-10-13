@@ -11,6 +11,8 @@ class LevelSelectScene: SKScene, MenuNavigable {
     private var cards: [Int: SKNode] = [:]
     private var highlight: SKShapeNode!
     private var profile: PilotProfile!
+    private var musicSelected = false
+    private var musicHighlight: SKShapeNode!
 
     private let cardSize = CGSize(width: 320, height: 190)
     private let cardGap: CGFloat = 26
@@ -27,13 +29,22 @@ class LevelSelectScene: SKScene, MenuNavigable {
             return
         }
         profile = current
+        MusicManager.shared.synchronizeProgress()
         selectedLevel = profile.highestUnlockedLevel
 
         addChild(MenuStyle.backdrop(theme: LevelTheme.theme(for: selectedLevel), sceneSize: size, seed: 33))
         buildHeader()
         buildGrid()
+        addChild(CampaignStyle.text("RIVER OF HOPE  /  RESCUE CORRIDOR", x: 96, y: 260, size: 24, color: MenuStyle.gold))
+        addChild(CampaignStyle.text("Open the camps. Lift the survivors. Bring them home.", x: 96, y: 210, size: 26, font: MenuStyle.bodyFont))
+        let musicButton = CampaignStyle.button("MUSIC COLLECTION  ·  \(MusicManager.shared.availableTracks.count) / 10", width: 620)
+        musicButton.name = "musicCollectionButton"
+        musicButton.position = CGPoint(x: 1480, y: 230); addChild(musicButton)
+        musicHighlight = SKShapeNode(rectOf: CGSize(width: 640, height: 96), cornerRadius: 7)
+        musicHighlight.fillColor = .clear; musicHighlight.strokeColor = .white; musicHighlight.lineWidth = 3
+        musicHighlight.position = musicButton.position; musicHighlight.isHidden = true; addChild(musicHighlight)
 
-        let footer = MenuStyle.label("SWIPE / STICK: CHOOSE   ·   CLICK / A: FLY   ·   MENU / B: PILOTS",
+        let footer = MenuStyle.label("SWIPE / STICK: CHOOSE   ·   DOWN: MUSIC COLLECTION   ·   CLICK / A: OPEN   ·   MENU / B: PILOTS",
                                      font: MenuStyle.monoFont, size: 24, color: MenuStyle.dim)
         footer.position = CGPoint(x: size.width / 2, y: 60)
         addChild(footer)
@@ -42,7 +53,7 @@ class LevelSelectScene: SKScene, MenuNavigable {
     // MARK: - Header
 
     private func buildHeader() {
-        let title = MenuStyle.label("SELECT MISSION", font: MenuStyle.titleFont, size: 84, color: MenuStyle.gold)
+        let title = MenuStyle.label("OPERATION LANTERN", font: MenuStyle.titleFont, size: 84, color: MenuStyle.gold)
         title.position = CGPoint(x: size.width / 2, y: size.height - 100)
         addChild(title)
 
@@ -127,19 +138,24 @@ class LevelSelectScene: SKScene, MenuNavigable {
         card.addChild(panel)
 
         // Sky swatch of the level's theme along the top of the card.
-        let swatch = SKSpriteNode(
-            texture: BackgroundNode.gradientTexture(colors: [theme.skyHorizon, theme.skyMid, theme.skyTop], locations: [0, 0.5, 1], height: 32),
-            size: CGSize(width: cardSize.width - 24, height: 54)
-        )
+        let swatch = SKSpriteNode(texture: SKTexture(imageNamed: theme.artwork), size: CGSize(width: cardSize.width - 24, height: 54))
+        swatch.color = theme.tint; swatch.colorBlendFactor = theme.tintAmount
         swatch.position = CGPoint(x: 0, y: cardSize.height / 2 - 40)
         swatch.alpha = unlocked ? 1.0 : 0.35
         card.addChild(swatch)
+        if let encounter = BossEncounter.encounter(at: level) {
+            let badge = SKSpriteNode(color: CampaignStyle.ink, size: CGSize(width: 138, height: 24))
+            badge.position = CGPoint(x: 77, y: swatch.position.y + 15)
+            let text = MenuStyle.label(unlocked ? "BOSS ENCOUNTER" : "BOSS LOCKED", font: MenuStyle.monoFont, size: 13, color: CampaignStyle.amber)
+            text.verticalAlignmentMode = .center; badge.addChild(text); card.addChild(badge)
+            badge.name = "bossMilestone\(encounter.level)"
+        }
         let ground = SKSpriteNode(color: theme.ground, size: CGSize(width: cardSize.width - 24, height: 8))
         ground.position = CGPoint(x: 0, y: swatch.position.y - 27)
         ground.alpha = swatch.alpha
         card.addChild(ground)
 
-        let number = MenuStyle.label("LEVEL \(level)", font: MenuStyle.titleFont, size: 38, color: unlocked ? .white : MenuStyle.dim)
+        let number = MenuStyle.label(String(format: "SORTIE %02d", level), font: MenuStyle.titleFont, size: 38, color: unlocked ? .white : MenuStyle.dim)
         number.position = CGPoint(x: 0, y: -4)
         card.addChild(number)
 
@@ -151,7 +167,8 @@ class LevelSelectScene: SKScene, MenuNavigable {
         if completed, let best = profile.bestScore(for: level) {
             status = MenuStyle.label("✓ BEST \(best)", font: MenuStyle.monoFont, size: 20, color: MenuStyle.gold)
         } else if unlocked {
-            status = MenuStyle.label("▶ READY", font: MenuStyle.monoFont, size: 20, color: UIColor(red: 0.55, green: 0.95, blue: 0.65, alpha: 1.0))
+            let ready = BossEncounter.encounter(at: level).map { "BOSS: \($0.title)" } ?? "▶ READY"
+            status = MenuStyle.label(ready, font: MenuStyle.monoFont, size: 20, color: UIColor(red: 0.55, green: 0.95, blue: 0.65, alpha: 1.0))
         } else {
             status = MenuStyle.label("LOCKED", font: MenuStyle.monoFont, size: 20, color: MenuStyle.dim)
         }
@@ -172,7 +189,19 @@ class LevelSelectScene: SKScene, MenuNavigable {
     // MARK: - Navigation
 
     func menuNavigate(_ direction: MenuDirection) {
+        if musicSelected {
+            if direction == .up {
+                musicSelected = false
+                musicHighlight.isHidden = true; highlight.isHidden = false
+            }
+            return
+        }
         let index = selectedLevel - 1
+        if direction == .down && index + columns >= GameConfig.totalLevels {
+            musicSelected = true
+            musicHighlight.isHidden = false; highlight.isHidden = true
+            return
+        }
         var next = index
         switch direction {
         case .left: next = index % columns > 0 ? index - 1 : index
@@ -186,6 +215,13 @@ class LevelSelectScene: SKScene, MenuNavigable {
     }
 
     func menuSelect() {
+        if musicSelected {
+            guard !isTransitioning else { return }; isTransitioning = true
+            let scene = MusicCollectionScene(size: size)
+            scene.scaleMode = .aspectFit
+            view?.presentScene(scene, transition: .crossFade(withDuration: 0.4))
+            return
+        }
         guard profile.isUnlocked(selectedLevel), !isTransitioning else {
             cards[selectedLevel]?.run(SKAction.sequence([
                 SKAction.moveBy(x: 8, y: 0, duration: 0.04),
@@ -195,7 +231,7 @@ class LevelSelectScene: SKScene, MenuNavigable {
             return
         }
         isTransitioning = true
-        let scene = GameScene(size: GameConfig.sceneSize, level: selectedLevel)
+        let scene = MissionBriefingScene(size: GameConfig.sceneSize, level: selectedLevel)
         scene.scaleMode = .aspectFit
         view?.presentScene(scene, transition: SKTransition.fade(with: .black, duration: 1.0))
     }

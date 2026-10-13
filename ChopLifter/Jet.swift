@@ -3,11 +3,12 @@ import SpriteKit
 class Jet: SKNode {
 
     // MARK: - Visual nodes
-    private var bodyNode: SKShapeNode!
+    private var bodyNode: SKSpriteNode!
 
     // MARK: - Properties
     var flyingRight: Bool
     var hasDroppedBomb: Bool = false
+    private var fireCooldown: TimeInterval = 0
     var flySpeed: CGFloat = GameConfig.jetSpeed
     private(set) var isCrashing = false
     private(set) var isDestroyed = false
@@ -34,34 +35,10 @@ class Jet: SKNode {
     // MARK: - Visual setup
 
     private func buildVisual() {
-        let size = GameConfig.jetSize
-
-        // Triangular jet shape
-        let path = CGMutablePath()
-        if flyingRight {
-            // Points right
-            path.move(to: CGPoint(x: -size.width / 2, y: -size.height / 2))
-            path.addLine(to: CGPoint(x: size.width / 2, y: 0))
-            path.addLine(to: CGPoint(x: -size.width / 2, y: size.height / 2))
-            path.closeSubpath()
-        } else {
-            // Points left
-            path.move(to: CGPoint(x: size.width / 2, y: -size.height / 2))
-            path.addLine(to: CGPoint(x: -size.width / 2, y: 0))
-            path.addLine(to: CGPoint(x: size.width / 2, y: size.height / 2))
-            path.closeSubpath()
-        }
-
-        bodyNode = SKShapeNode(path: path)
-        bodyNode.fillColor = GameConfig.jetColor
-        bodyNode.strokeColor = .clear
+        bodyNode = SKSpriteNode(imageNamed: "campaign_jet")
+        bodyNode.size = CGSize(width: 145, height: 72.5)
+        bodyNode.xScale = flyingRight ? -1 : 1
         addChild(bodyNode)
-
-        // Small wing detail
-        let wingSize = CGSize(width: size.width * 0.4, height: size.height * 1.4)
-        let wing = SKSpriteNode(color: GameConfig.jetColor.withAlphaComponent(0.8), size: wingSize)
-        wing.position = CGPoint(x: flyingRight ? -size.width * 0.15 : size.width * 0.15, y: 0)
-        addChild(wing)
     }
 
     private func setupPhysics() {
@@ -80,6 +57,8 @@ class Jet: SKNode {
     func update(deltaTime: TimeInterval) {
         guard !isCrashing, !isDestroyed else { return }
 
+        // Keep one frame of overshoot so coarse frame rates do not stretch every interval.
+        fireCooldown = max(-deltaTime, fireCooldown - deltaTime)
         let direction: CGFloat = flyingRight ? 1.0 : -1.0
         position.x += direction * flySpeed * CGFloat(deltaTime)
 
@@ -94,12 +73,13 @@ class Jet: SKNode {
     // MARK: - Combat
 
     func fire(toward target: CGPoint) -> Bullet? {
-        guard !isCrashing, !isDestroyed else { return nil }
+        guard !isCrashing, !isDestroyed, fireCooldown <= 0 else { return nil }
         let dx = target.x - position.x
         let dy = target.y - position.y
         let length = sqrt(dx * dx + dy * dy)
         guard length > 0 else { return nil }
 
+        fireCooldown += GameConfig.jetFireInterval
         let direction = CGVector(dx: dx / length, dy: dy / length)
         let bullet = Bullet(owner: .enemy, direction: direction, speed: GameConfig.jetBulletSpeed)
         bullet.position = position

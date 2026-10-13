@@ -13,6 +13,7 @@ struct PhysicsCategory {
     static let jet: UInt32 = 1 << 7
     static let barracks: UInt32 = 1 << 8
     static let base: UInt32 = 1 << 9
+    static let boss: UInt32 = 1 << 10
 }
 
 // MARK: - Game Configuration
@@ -43,6 +44,7 @@ struct GameConfig {
     // Helicopter tilt
     static let helicopterTiltAngle: CGFloat = 12.0 * .pi / 180.0  // ~12 degrees
     static let helicopterTiltLerpSpeed: CGFloat = 10.0             // radians/sec interpolation rate
+    static let helicopterTurnDuration: TimeInterval = 0.24
 
     // Helicopter boost
     static let boostSpeedMultiplier: CGFloat = 1.9
@@ -50,7 +52,7 @@ struct GameConfig {
     static let boostCooldown: TimeInterval = 5.0
     static let boostTiltMultiplier: CGFloat = 1.5
 
-    // Rotor animation (main rotor revolutions per second)
+    // Main rotor revolutions per second; the tail rotor spins proportionally faster.
     static let rotorSpeedFlying: CGFloat = 4.0
     static let rotorSpeedGrounded: CGFloat = 1.6
     static let rotorSpeedBoosting: CGFloat = 6.5
@@ -60,7 +62,8 @@ struct GameConfig {
     static let totalBarracks = 4
     static let hostageWalkSpeed: CGFloat = 50
     static let hostageBoardingRange: CGFloat = 250
-    static let hostageSize = CGSize(width: 12, height: 24)
+    static let hostageSize = CGSize(width: 9 * 0.88, height: 20 * 0.88)
+    static let hostageVisualScale: CGFloat = 0.85 * 0.88
 
     // Bullets
     static let playerBulletSpeed: CGFloat = 800
@@ -68,11 +71,14 @@ struct GameConfig {
     static let playerFireRate: TimeInterval = 0.15
     static let playerBombSpeed: CGFloat = 220
     static let playerBombSize = CGSize(width: 12, height: 16)
+    static let playerBombVisualSize = CGSize(width: 32, height: 14)
     static let playerBombCooldown: TimeInterval = 0.35
     static let playerBombBlastRadius: CGFloat = 130
 
     // Tanks
     static let tankSpeed: CGFloat = 60
+    static let jeepArtworkWidth: CGFloat = 156
+    static let jeepVisualWidth: CGFloat = jeepArtworkWidth * 0.88
     static let tankBulletSpeed: CGFloat = 300
     static let tankSize = CGSize(width: 60, height: 30)
     static let tankTurretSize = CGSize(width: 30, height: 12)
@@ -99,6 +105,7 @@ struct GameConfig {
     static let waterWarningHeight: CGFloat = 110
 
     // Jets
+    static let jetFireInterval: TimeInterval = 0.65
     static let jetSpeed: CGFloat = 450
     static let jetBulletSpeed: CGFloat = 400
     static let jetSize = CGSize(width: 50, height: 20)
@@ -136,8 +143,8 @@ struct GameConfig {
     static let jetColor = UIColor(red: 0.6, green: 0.6, blue: 0.7, alpha: 1.0)
     static let barracksColor = UIColor(red: 0.5, green: 0.3, blue: 0.2, alpha: 1.0)
     static let barracksOpenColor = UIColor(red: 0.35, green: 0.2, blue: 0.12, alpha: 1.0)
-    static let baseColor = UIColor(red: 0.25, green: 0.25, blue: 0.55, alpha: 1.0)
-    static let basePadColor = UIColor(red: 0.7, green: 0.7, blue: 0.7, alpha: 1.0)
+    static let baseColor = CampaignStyle.olive
+    static let basePadColor = UIColor(red: 0.40, green: 0.39, blue: 0.29, alpha: 1.0)
     static let playerBulletColor = UIColor.yellow
     static let enemyBulletColor = UIColor.red
     static let rotorColor = UIColor(red: 0.4, green: 0.4, blue: 0.4, alpha: 1.0)

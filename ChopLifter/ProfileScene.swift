@@ -13,7 +13,10 @@ class ProfileScene: SKScene, MenuNavigable {
     private var selectedRow = 0
     private var avatarIndex = 0
     private var isTransitioning = false
+    private var isEnteringCallSign = false
     private var controls: MenuControls?
+
+    var menuNavigationActive: Bool { !isEnteringCallSign && !isTransitioning }
 
     private var listNode = SKNode()
     private var pickerNode = SKNode()
@@ -260,10 +263,14 @@ class ProfileScene: SKScene, MenuNavigable {
     }
 
     private func confirmAvatar() {
-        guard let controller = view?.window?.rootViewController as? GameViewController else { return }
+        guard !isEnteringCallSign,
+              let controller = view?.window?.rootViewController as? GameViewController,
+              controller.acceptsGameInput else { return }
+        isEnteringCallSign = true
         let avatar = ProfileStore.avatars[avatarIndex]
         controller.promptForPilotName { [weak self] name in
             guard let self else { return }
+            self.isEnteringCallSign = false
             guard let name else {
                 // Cancelled: back to the roster, or stay here if there is nobody to pick.
                 if ProfileStore.shared.profiles.isEmpty { self.enterPicker() } else { self.showList() }
@@ -293,6 +300,7 @@ class ProfileScene: SKScene, MenuNavigable {
     }
 
     func menuNavigate(_ direction: MenuDirection) {
+        guard menuNavigationActive else { return }
         switch mode {
         case .list:
             switch direction {
@@ -317,6 +325,7 @@ class ProfileScene: SKScene, MenuNavigable {
     }
 
     func menuSelect() {
+        guard menuNavigationActive else { return }
         switch mode {
         case .list:
             let profiles = ProfileStore.shared.profiles
@@ -334,6 +343,7 @@ class ProfileScene: SKScene, MenuNavigable {
     }
 
     func menuBack() -> Bool {
+        guard menuNavigationActive else { return true }
         switch mode {
         case .list:
             goToTitle()

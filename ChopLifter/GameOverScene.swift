@@ -8,6 +8,7 @@ class GameOverScene: SKScene, MenuNavigable {
     // MARK: - Game Result Properties
 
     var finalScore: Int = 0
+    var jeepsDestroyed: Int = 0
     var rescued: Int = 0
     var totalHostages: Int = 64
     var dead: Int = 0
@@ -37,6 +38,9 @@ class GameOverScene: SKScene, MenuNavigable {
         setupStats()
         setupBadges()
         setupActions()
+        let epilogue = won ? CampaignMission.mission(10).aftermath : "The rescue corridor is still open. Regroup at Haven and fly again."
+        let story = CampaignStyle.text(epilogue, x: 220, y: size.height * 0.76, size: 26, width: 1480, font: MenuStyle.bodyFont)
+        story.zPosition = 15; addChild(story)
     }
 
     // MARK: - Badges
@@ -45,7 +49,7 @@ class GameOverScene: SKScene, MenuNavigable {
     private func setupBadges() {
         guard !earnedBadges.isEmpty else { return }
         let appearDelay = 1.0 + 6 * 0.5
-        let rowY = size.height * 0.33
+        let rowY = size.height * 0.29
         let spacing: CGFloat = 230
         let startX = size.width / 2 - CGFloat(earnedBadges.count - 1) * spacing / 2
 
@@ -105,7 +109,7 @@ class GameOverScene: SKScene, MenuNavigable {
     // MARK: - Title
 
     private func setupTitle() {
-        let titleText = won ? "CAMPAIGN COMPLETE" : "GAME OVER"
+        let titleText = won ? "CAMPAIGN COMPLETE" : "LANTERN DOWN"
         let titleColor = won
             ? UIColor(red: 0.3, green: 1.0, blue: 0.3, alpha: 1.0)
             : UIColor(red: 1.0, green: 0.3, blue: 0.3, alpha: 1.0)
@@ -147,19 +151,20 @@ class GameOverScene: SKScene, MenuNavigable {
         let ratingColor = colorForRating(rating)
 
         let levelText = won
-            ? "Levels Cleared:  \(GameConfig.totalLevels) / \(GameConfig.totalLevels)"
-            : "Level Reached:  \(level) / \(GameConfig.totalLevels)"
+            ? "Final Sector Secured:  \(GameConfig.totalLevels) / \(GameConfig.totalLevels)"
+            : "Sector Reached:  \(level) / \(GameConfig.totalLevels)"
 
         let statLines: [(String, UIColor)] = [
             ("Score:  \(String(format: "%05d", finalScore))", .white),
             (levelText, UIColor(red: 0.85, green: 0.85, blue: 1.0, alpha: 1.0)),
             ("Hostages Rescued:  \(rescued) / \(totalHostages)", UIColor(red: 0.3, green: 1.0, blue: 0.3, alpha: 1.0)),
             ("Hostages Lost:  \(dead)", dead > 0 ? UIColor(red: 1.0, green: 0.4, blue: 0.4, alpha: 1.0) : UIColor(white: 0.7, alpha: 1.0)),
+            ("Jeeps Destroyed:  \(jeepsDestroyed)", MenuStyle.gold),
             ("Rating:  \(rating)", ratingColor)
         ]
 
-        let startY = size.height * 0.65
-        let lineSpacing: CGFloat = 60
+        let startY = size.height * 0.66
+        let lineSpacing: CGFloat = 50
 
         for (index, stat) in statLines.enumerated() {
             let label = SKLabelNode(fontNamed: "Courier-Bold")
@@ -207,7 +212,7 @@ class GameOverScene: SKScene, MenuNavigable {
 
         // Play Again
         let playAgain = SKLabelNode(fontNamed: "Helvetica-Bold")
-        playAgain.text = "PRESS TO PLAY AGAIN"
+        playAgain.text = "SELECT / A  ·  MISSION BOARD"
         playAgain.fontSize = 36
         playAgain.fontColor = .white
         playAgain.position = CGPoint(x: size.width / 2, y: size.height * (earnedBadges.isEmpty ? 0.22 : 0.17))
@@ -312,7 +317,7 @@ class GameOverScene: SKScene, MenuNavigable {
 
         let scene: SKScene = ProfileStore.shared.current != nil
             ? LevelSelectScene(size: GameConfig.sceneSize)
-            : GameScene(size: GameConfig.sceneSize, level: 1)
+            : MissionBriefingScene(size: GameConfig.sceneSize, level: 1)
         scene.scaleMode = .aspectFit
         view?.presentScene(scene, transition: SKTransition.crossFade(withDuration: 1.0))
     }

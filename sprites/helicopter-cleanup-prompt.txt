@@ -1,0 +1,9 @@
+Tool: built-in image_gen (edit).
+Input: sprites/utility-helicopter-reference.png
+Output: ChopLifter/Assets.xcassets/heli_utility_body.imageset/heli_utility_body.png
+
+Use case: background-extraction.
+Asset type: transparent PNG helicopter fuselage for a side-scrolling SpriteKit game.
+Input image 1 is the edit target. Clean up and enlarge THIS exact left-facing brown/olive utility helicopter. Preserve its realistic illustrated style, rounded glazed nose, cabin window arrangement, doors, narrow tapered tail boom, raised tail fin, skid landing gear, brown military finish and visible markings. Keep its silhouette and proportions faithful to the supplied image; do not turn it into the previous cartoon attack helicopter or add weapons.
+Remove the white background and caption below the helicopter. Produce one crisp large isolated helicopter with a genuinely transparent RGBA background, no checkerboard drawing and no ground shadow. Preserve the entire fuselage, skids, tail fin, engine and main rotor mast, with modest transparent padding.
+Remove only the long main rotor BLADES and tail rotor BLADES, retaining both mounting hubs and the main mast so the game can animate those blades independently. Side view, horizontal and level, nose left, tail right. No labels, extra views, loose parts, scenery or new design changes.

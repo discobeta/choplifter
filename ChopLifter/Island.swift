@@ -21,6 +21,17 @@ class Island: SKNode {
 
     // MARK: - Visual
 
+    func prepareArtwork(in view: SKView) {
+        let palms = children.filter { $0.name == "palm" }
+        for palm in palms {
+            if let crown = palm.childNode(withName: "crown") {
+                Effects.flattenArtwork(in: crown, using: view)
+                Effects.flattenArtwork(in: palm, using: view, preserving: [crown])
+            }
+        }
+        Effects.flattenArtwork(in: self, using: view, preserving: palms)
+    }
+
     private func buildVisual(width: CGFloat, rng: inout SeededGenerator) {
         let half = width / 2
         let slope: CGFloat = 90          // how far the beach runs out beyond the flat top
@@ -107,6 +118,7 @@ class Island: SKNode {
     /// Curved trunk topped with a crown of drooping fronds that sways in the breeze.
     private func makePalm(height: CGFloat, lean: CGFloat, rng: inout SeededGenerator) -> SKNode {
         let palm = SKNode()
+        palm.name = "palm"
         let trunkColor = UIColor(red: 0.50, green: 0.36, blue: 0.20, alpha: 1.0)
         let frondColor = UIColor(red: 0.22, green: 0.55, blue: 0.26, alpha: 1.0)
         let frondDark = UIColor(red: 0.15, green: 0.42, blue: 0.20, alpha: 1.0)
@@ -135,6 +147,7 @@ class Island: SKNode {
         }
 
         let crown = SKNode()
+        crown.name = "crown"
         crown.position = CGPoint(x: lean, y: height)
         palm.addChild(crown)
 

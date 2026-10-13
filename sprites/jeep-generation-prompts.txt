@@ -1,0 +1,12 @@
+Tool: built-in image_gen.
+Reference: sprites/jeep-reference.png
+Final asset: ChopLifter/Assets.xcassets/jeep_gunner.imageset/jeep_gunner.png
+
+Use case: compositing.
+Asset type: transparent side-view game sprite, replacing a tank enemy.
+Input image 1 is the visual reference. Create one cleaned olive-green military jeep in this same friendly cartoon style with bold black outlines, simple flat shading, chunky black tires, open cabin, upright windshield, and spare tire at the back. The jeep faces LEFT, in a strict side view, level on its wheels.
+Move the soldier from standing on the ground into the back of the jeep: show him standing on the rear platform, torso and head clearly visible above the vehicle, hands operating the mounted machine gun. Keep his green uniform, green beret, friendly stylized face and brown equipment. He and the gun face left. The machine gun is on a pedestal behind the front seats, aimed horizontally left. Make the soldier visibly part of the vehicle and able to reach its gun.
+Output only the jeep, mounted gun and its soldier as one crisp sprite. Entire vehicle and soldier fully in frame. Truly transparent RGBA background, no backdrop circle, no ground shadows, no extra soldier outside the vehicle, no text or watermark. Center with modest padding; preserve legible shapes when rendered about 120 pixels wide.
+
+Cleanup pass:
+Use case: background-extraction. Edit the provided jeep sprite only to remove the soft halo, colored haze, glow, and shadow surrounding the jeep and soldier. Make every pixel outside the crisp vehicle/soldier silhouette completely transparent. Keep all interior colors fully opaque. Preserve the jeep, soldier, mounted gun, pose, proportions and image placement exactly. Do not change the artwork, add a background, or draw a checkerboard. Output a clean RGBA game sprite on a truly transparent background.

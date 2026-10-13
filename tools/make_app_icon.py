@@ -6,9 +6,10 @@ ChopLifter/Assets.xcassets/"App Icon & Top Shelf Image.brandassets" (same file n
 Requires Pillow (pip install pillow) and the Futura font that ships with macOS.
 """
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from pathlib import Path
 import math, random
 
-SRC = '/Users/ak/workspace/games/choplifter/ChopLifter/Assets.xcassets/chopper.imageset/chopper@2x.png'
+SRC = Path(__file__).resolve().parents[1] / 'ChopLifter/Assets.xcassets/heli_utility_body.imageset/heli_utility_body.png'
 FONT = '/System/Library/Fonts/Supplemental/Futura.ttc'
 
 def font(size):

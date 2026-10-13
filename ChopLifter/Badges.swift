@@ -43,9 +43,9 @@ struct Badge: Equatable {
 
 enum BadgeCatalog {
     static let all: [Badge] = [
-        Badge(id: "first_tank", icon: "🎯", title: "First Blood", detail: "Destroy your first tank") { $0.stats.tanksDestroyed >= 1 },
-        Badge(id: "tank_25", icon: "💥", title: "Tank Hunter", detail: "Destroy 25 tanks") { $0.stats.tanksDestroyed >= 25 },
-        Badge(id: "tank_100", icon: "🔥", title: "Armor Breaker", detail: "Destroy 100 tanks") { $0.stats.tanksDestroyed >= 100 },
+        Badge(id: "first_tank", icon: "🎯", title: "First Blood", detail: "Destroy your first jeep") { $0.stats.tanksDestroyed >= 1 },
+        Badge(id: "tank_25", icon: "💥", title: "Jeep Hunter", detail: "Destroy 25 jeeps") { $0.stats.tanksDestroyed >= 25 },
+        Badge(id: "tank_100", icon: "🔥", title: "Armor Breaker", detail: "Destroy 100 jeeps") { $0.stats.tanksDestroyed >= 100 },
         Badge(id: "ship_10", icon: "⚓️", title: "Sea Wolf", detail: "Sink 10 enemy ships") { $0.stats.shipsSunk >= 10 },
         Badge(id: "first_jet", icon: "✈️", title: "Ace of the Sky", detail: "Shoot down a jet with your own guns") { $0.stats.jetsDowned >= 1 },
         Badge(id: "jet_10", icon: "🦅", title: "Top Gun", detail: "Shoot down 10 jets") { $0.stats.jetsDowned >= 10 },

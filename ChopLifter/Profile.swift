@@ -22,7 +22,7 @@ struct NavyRank {
         NavyRank(title: "Seaman Apprentice", tier: .enlisted, grade: 2, citation: "Ten sorties flown. The deck crew is starting to learn your name."),
         NavyRank(title: "Seaman", tier: .enlisted, grade: 3, citation: "You bring them home. That is the whole job, and you are doing it."),
         NavyRank(title: "Petty Officer Third Class", tier: .pettyOfficer, grade: 1, citation: "First chevron. New pilots now ask how you fly the approach."),
-        NavyRank(title: "Petty Officer Second Class", tier: .pettyOfficer, grade: 2, citation: "Cool under fire. The tanks have started to fear that silhouette."),
+        NavyRank(title: "Petty Officer Second Class", tier: .pettyOfficer, grade: 2, citation: "Cool under fire. The jeeps have started to fear that silhouette."),
         NavyRank(title: "Petty Officer First Class", tier: .pettyOfficer, grade: 3, citation: "Three chevrons and a spotless rescue record."),
         NavyRank(title: "Chief Petty Officer", tier: .chief, grade: 1, citation: "The Chief. When the radio crackles, the whole squadron listens."),
         NavyRank(title: "Senior Chief Petty Officer", tier: .chief, grade: 2, citation: "Fifty missions. Legend status on every carrier in the fleet."),
@@ -205,5 +205,6 @@ final class ProfileStore {
             defaults.set(data, forKey: profilesKey)
         }
         defaults.set(currentProfileID?.uuidString, forKey: currentKey)
+        MusicManager.shared.synchronizeProgress()
     }
 }

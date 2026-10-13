@@ -75,6 +75,14 @@ class Base: SKNode {
         platformNode = SKSpriteNode(color: GameConfig.baseColor, size: baseSize)
         addChild(platformNode)
 
+        platformNode.alpha = 0
+        let camp = SKSpriteNode(imageNamed: "campaign_base")
+        camp.size = CGSize(width: 460, height: 153)
+        camp.position = CGPoint(x: -60, y: 48)
+        camp.zPosition = -0.1
+        addChild(camp)
+        let beacon = MenuStyle.label("HAVEN  /  LAND TO REPAIR", font: MenuStyle.monoFont, size: 17, color: CampaignStyle.amber)
+        beacon.position = CGPoint(x: 0, y: 142); addChild(beacon)
         // Landing pad
         padNode = SKSpriteNode(color: GameConfig.basePadColor, size: padSize)
         padNode.position = CGPoint(x: 0, y: baseSize.height / 2 + padSize.height / 2)
@@ -121,144 +129,15 @@ class Base: SKNode {
     /// Side view of a carrier. The flight deck top sits at the same height as the airfield
     /// slab so landing feels identical; the hull drops just below the waterline.
     private func buildCarrierVisual() {
-        let deckWidth = GameConfig.carrierDeckWidth
-        let deckTop: CGFloat = GameConfig.baseSize.height / 2          // world groundLevel + 20
-        let deckThickness: CGFloat = 8
-        let waterline: CGFloat = -GameConfig.baseSize.height / 2        // world groundLevel
-        let hullBottom: CGFloat = waterline - 16
-
-        let steel = UIColor(red: 0.46, green: 0.49, blue: 0.53, alpha: 1.0)
-        let steelDark = UIColor(red: 0.30, green: 0.33, blue: 0.37, alpha: 1.0)
-        let deckGrey = UIColor(red: 0.34, green: 0.37, blue: 0.41, alpha: 1.0)
-        let marking = UIColor(white: 0.92, alpha: 0.9)
-
-        // Hull: slab-sided, with a raked bow on the right and a squared stern on the left.
-        let hull = CGMutablePath()
-        hull.move(to: CGPoint(x: -deckWidth / 2 + 6, y: deckTop - deckThickness))
-        hull.addLine(to: CGPoint(x: deckWidth / 2 - 30, y: deckTop - deckThickness))
-        hull.addLine(to: CGPoint(x: deckWidth / 2 - 4, y: waterline + 2))
-        hull.addLine(to: CGPoint(x: deckWidth / 2 - 24, y: hullBottom))
-        hull.addLine(to: CGPoint(x: -deckWidth / 2 + 26, y: hullBottom))
-        hull.addLine(to: CGPoint(x: -deckWidth / 2 + 6, y: waterline + 2))
-        hull.closeSubpath()
-        let hullNode = SKShapeNode(path: hull)
-        hullNode.fillColor = steel
-        hullNode.strokeColor = steelDark
-        hullNode.lineWidth = 1.5
-        hullNode.zPosition = -0.5
-        addChild(hullNode)
-
-        // Hangar-deck shadow band and a red boot-topping stripe at the waterline.
-        let band = SKSpriteNode(color: steelDark, size: CGSize(width: deckWidth - 60, height: 5))
-        band.position = CGPoint(x: -8, y: deckTop - deckThickness - 3)
-        band.zPosition = -0.4
-        addChild(band)
-        let bootTop = SKSpriteNode(color: UIColor(red: 0.55, green: 0.18, blue: 0.14, alpha: 1.0),
-                                   size: CGSize(width: deckWidth - 44, height: 4))
-        bootTop.position = CGPoint(x: 0, y: waterline + 2)
-        bootTop.zPosition = -0.4
-        addChild(bootTop)
-
-        // Flight deck with a lighter edge line.
-        platformNode = SKSpriteNode(color: deckGrey, size: CGSize(width: deckWidth, height: deckThickness))
-        platformNode.position = CGPoint(x: 0, y: deckTop - deckThickness / 2)
-        addChild(platformNode)
-        let deckEdge = SKSpriteNode(color: UIColor(white: 0.62, alpha: 1.0), size: CGSize(width: deckWidth, height: 1.5))
-        deckEdge.position = CGPoint(x: 0, y: deckTop - 0.75)
-        deckEdge.zPosition = 0.2
-        addChild(deckEdge)
-
-        // Dashed centreline down the deck.
-        var dashX = -deckWidth / 2 + 24
-        while dashX < deckWidth / 2 - 40 {
-            let dash = SKSpriteNode(color: marking, size: CGSize(width: 18, height: 1.5))
-            dash.position = CGPoint(x: dashX, y: deckTop - 4)
-            dash.zPosition = 0.3
-            addChild(dash)
-            dashX += 40
-        }
-
-        // Landing spot: ringed "H" just aft of centre.
-        let padX: CGFloat = -40
-        padNode = SKSpriteNode(color: UIColor(white: 0.5, alpha: 1.0), size: CGSize(width: 70, height: 2))
-        padNode.position = CGPoint(x: padX, y: deckTop + 1)
-        padNode.zPosition = 0.3
-        addChild(padNode)
-        hLabel = SKLabelNode(text: "H")
-        hLabel.fontName = "Helvetica-Bold"
-        hLabel.fontSize = 16
-        hLabel.fontColor = marking
-        hLabel.verticalAlignmentMode = .center
-        hLabel.horizontalAlignmentMode = .center
-        hLabel.position = CGPoint(x: padX, y: deckTop - 3)
-        hLabel.zPosition = 0.4
-        addChild(hLabel)
-
-        // Island superstructure forward of centre, with bridge windows and a radar mast.
-        let islandX: CGFloat = 160
-        let islandSize = CGSize(width: 62, height: 46)
-        let island = SKSpriteNode(color: steel, size: islandSize)
-        island.position = CGPoint(x: islandX, y: deckTop + islandSize.height / 2)
-        addChild(island)
-        let islandShade = SKSpriteNode(color: steelDark, size: CGSize(width: islandSize.width, height: 4))
-        islandShade.position = CGPoint(x: islandX, y: deckTop + islandSize.height - 2)
-        addChild(islandShade)
-        let bridge = SKSpriteNode(color: UIColor(red: 0.52, green: 0.56, blue: 0.60, alpha: 1.0),
-                                  size: CGSize(width: islandSize.width + 14, height: 14))
-        bridge.position = CGPoint(x: islandX, y: deckTop + islandSize.height - 12)
-        addChild(bridge)
-        for i in 0..<5 {
-            let window = SKSpriteNode(color: UIColor(red: 0.55, green: 0.85, blue: 0.95, alpha: 1.0),
-                                      size: CGSize(width: 8, height: 5))
-            window.position = CGPoint(x: islandX - 28 + CGFloat(i) * 14, y: bridge.position.y + 1)
-            window.zPosition = 0.2
-            addChild(window)
-        }
-        let mast = SKSpriteNode(color: steelDark, size: CGSize(width: 3, height: 30))
-        mast.position = CGPoint(x: islandX + 8, y: deckTop + islandSize.height + 15)
-        addChild(mast)
-        let radar = SKSpriteNode(color: UIColor(white: 0.8, alpha: 1.0), size: CGSize(width: 26, height: 3))
-        radar.position = CGPoint(x: islandX + 8, y: deckTop + islandSize.height + 30)
-        radar.zPosition = 0.2
-        addChild(radar)
-        radar.run(SKAction.repeatForever(SKAction.sequence([
-            SKAction.scaleX(to: 0.15, duration: 0.6),
-            SKAction.scaleX(to: 1.0, duration: 0.6)
-        ])))
-
-        // Ensign on the island.
-        let poleHeight: CGFloat = 26
-        flagPole = SKSpriteNode(color: .gray, size: CGSize(width: 2, height: poleHeight))
-        flagPole.position = CGPoint(x: islandX - 24, y: deckTop + islandSize.height + poleHeight / 2)
-        addChild(flagPole)
-        flag = buildAmericanFlag()
-        flag.position = CGPoint(x: islandX - 24 + 12, y: deckTop + islandSize.height + poleHeight - 6)
-        addChild(flag)
-
-        // SAM box launcher on the stern sponson; base defense missiles launch from here.
-        let launcherX = -deckWidth / 2 + 30
-        let launcher = SKSpriteNode(color: steelDark, size: CGSize(width: 30, height: 12))
-        launcher.position = CGPoint(x: launcherX, y: deckTop + 6)
-        addChild(launcher)
-        for i in 0..<2 {
-            let tube = SKSpriteNode(color: UIColor(red: 0.5, green: 0.15, blue: 0.15, alpha: 1.0),
-                                    size: CGSize(width: 5, height: 5))
-            tube.position = CGPoint(x: launcherX - 7 + CGFloat(i) * 14, y: deckTop + 13)
-            addChild(tube)
-        }
-        missileLaunchPoint = CGPoint(x: position.x + launcherX, y: position.y + deckTop + 16)
-
-        // Bow wave foam where the hull meets the water.
-        let foam = SKShapeNode(ellipseOf: CGSize(width: 70, height: 8))
-        foam.fillColor = UIColor(white: 1.0, alpha: 0.55)
-        foam.strokeColor = .clear
-        foam.position = CGPoint(x: deckWidth / 2 - 10, y: waterline)
-        foam.zPosition = -0.3
-        addChild(foam)
-        foam.run(SKAction.repeatForever(SKAction.sequence([
-            SKAction.fadeAlpha(to: 0.3, duration: 0.8),
-            SKAction.fadeAlpha(to: 0.7, duration: 0.8)
-        ])))
+        let carrier = SKSpriteNode(imageNamed: "campaign_carrier")
+        carrier.size = CGSize(width: GameConfig.carrierDeckWidth, height: GameConfig.carrierDeckWidth / 3)
+        // The deck is at normalized y=0.55 in the image. Match the existing landing physics.
+        carrier.position.y = GameConfig.baseSize.height / 2 + carrier.size.height * 0.05
+        addChild(carrier)
+        missileLaunchPoint = CGPoint(x: position.x - GameConfig.carrierDeckWidth / 2 + 30,
+                                     y: position.y + GameConfig.baseSize.height / 2 + 16)
+        let label = MenuStyle.label("HAVEN  /  RESCUE CARRIER", font: MenuStyle.monoFont, size: 17, color: CampaignStyle.amber)
+        label.position = CGPoint(x: -60, y: 112); addChild(label)
     }
 
     private func buildAmericanFlag() -> SKNode {

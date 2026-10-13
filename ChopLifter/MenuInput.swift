@@ -34,6 +34,12 @@ final class MenuControls: NSObject {
     private var swipeRecognizers: [UISwipeGestureRecognizer] = []
     private var lastStickDirection: MenuDirection?
 
+    private var acceptsInput: Bool {
+        guard let scene, scene.menuNavigationActive,
+              let controller = scene.view?.window?.rootViewController as? GameViewController else { return false }
+        return controller.acceptsGameInput
+    }
+
     init(scene: SKScene & MenuNavigable) {
         self.scene = scene
         super.init()
@@ -74,6 +80,7 @@ final class MenuControls: NSObject {
     }
 
     @objc private func handleSwipe(_ recognizer: UISwipeGestureRecognizer) {
+        guard acceptsInput else { return }
         switch recognizer.direction {
         case .up:    scene?.menuNavigate(.up)
         case .down:  scene?.menuNavigate(.down)
@@ -95,14 +102,24 @@ final class MenuControls: NSObject {
         }
         for button in [controller.extendedGamepad?.buttonX, controller.microGamepad?.buttonX].compactMap({ $0 }) {
             InputManager.bindTapOrHold(button,
-                onTap: { MusicManager.shared.skipToNextTrack() },
-                onHold: { MusicManager.shared.togglePaused() }
+                onTap: { [weak self] in
+                    guard self?.acceptsInput == true else { return }
+                    MusicManager.shared.skipToNextTrack()
+                },
+                onHold: { [weak self] in
+                    guard self?.acceptsInput == true else { return }
+                    MusicManager.shared.togglePaused()
+                }
             )
         }
     }
 
     /// One navigation step per stick deflection; the stick must return toward centre to repeat.
     private func stickMoved(x: CGFloat, y: CGFloat) {
+        guard acceptsInput else {
+            lastStickDirection = nil
+            return
+        }
         let magnitude = max(abs(x), abs(y))
         if magnitude < 0.3 {
             lastStickDirection = nil
@@ -119,8 +136,8 @@ final class MenuControls: NSObject {
 // MARK: - Shared menu styling
 
 enum MenuStyle {
-    static let gold = UIColor(red: 1.0, green: 0.80, blue: 0.30, alpha: 1.0)
-    static let cream = UIColor(red: 1.0, green: 0.94, blue: 0.82, alpha: 1.0)
+    static let gold = CampaignStyle.amber
+    static let cream = CampaignStyle.paper
     static let dim = UIColor(white: 0.62, alpha: 1.0)
     static let panel = UIColor(white: 0, alpha: 0.45)
     static let titleFont = "Futura-CondensedExtraBold"
@@ -134,7 +151,7 @@ enum MenuStyle {
         backdrop.position = CGPoint(x: sceneSize.width / 2, y: sceneSize.height / 2)
         backdrop.zPosition = -200
         container.addChild(backdrop)
-        let dim = SKSpriteNode(color: UIColor(red: 0.01, green: 0.01, blue: 0.04, alpha: dimAlpha), size: sceneSize)
+        let dim = SKSpriteNode(color: CampaignStyle.ink.withAlphaComponent(dimAlpha), size: sceneSize)
         dim.position = backdrop.position
         dim.zPosition = -50
         container.addChild(dim)

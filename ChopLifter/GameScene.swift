@@ -12,6 +12,10 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     var hostages: [Hostage] = []
     var tanks: [Tank] = []
     var jets: [Jet] = []
+    private(set) var boss: BossEnemy?
+    var bossEncounter: BossEncounter? { BossEncounter.encounter(at: level) }
+    private var bossAnnounced = false
+    private var bossObjectiveAnnounced = false
     var hud: HUDNode!
     var background: BackgroundNode!
     var difficultyManager = DifficultyManager()
@@ -40,6 +44,8 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
 
     var lives = GameConfig.playerLives
     var score = 0
+    /// Player jeep kills across this run, retained through respawns and mission briefings.
+    var jeepsDestroyed = 0
     /// Lives when this level began; finishing with the same number is a flawless run.
     var livesAtStart = GameConfig.playerLives
     /// Badges earned during this level, shown again on the results screen.
@@ -52,14 +58,15 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     // MARK: - Init
 
     convenience init(size: CGSize, level: Int, score: Int = 0, lives: Int = GameConfig.playerLives,
-                     carriedRescued: Int = 0, carriedDead: Int = 0) {
+                     carriedRescued: Int = 0, carriedDead: Int = 0, jeepsDestroyed: Int = 0) {
         self.init(size: size)
-        self.level = max(1, level)
+        self.level = max(1, min(GameConfig.totalLevels, level))
         self.score = score
         self.lives = lives
         self.livesAtStart = lives
         self.carriedRescued = carriedRescued
         self.carriedDead = carriedDead
+        self.jeepsDestroyed = jeepsDestroyed
     }
 
     // MARK: - Input State
@@ -74,6 +81,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
 
     // MARK: - Timing
 
+    private var boostEffectElapsed: TimeInterval = 0
     var lastUpdateTime: TimeInterval = 0
     var lastTankSpawnTime: TimeInterval = 0
     var lastJetSpawnTime: TimeInterval = 0
@@ -92,6 +100,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     // MARK: - Scene Lifecycle
 
     override func didMove(to view: SKView) {
+        Hostage.prepareVisuals(in: view)
         backgroundColor = theme.skyTop
         difficultyManager = DifficultyManager(level: level)
 
@@ -144,15 +153,26 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         hud.updateScore(score)
         hud.updateLevel(level)
         hud.updateDangerLevel(difficultyManager.dangerLevel)
+        if let encounter = bossEncounter {
+            let enemy = BossEnemy(encounter: encounter)
+            boss = enemy
+            worldNode.addChild(enemy)
+            hud.updateBoss(enemy)
+        }
 
         MusicManager.shared.onTrackChanged = { [weak self] track in
-            self?.hud.showNowPlaying(track.title)
+            self?.hud.showNowPlaying(track.displayTitle)
         }
         MusicManager.shared.onPauseChanged = { [weak self] paused in
             self?.hud.showMusicNotice(paused ? "♪ MUSIC PAUSED" : "♪ MUSIC RESUMED")
         }
+        MusicManager.shared.beginMission(level: level)
 
         showLevelIntro()
+        run(.sequence([.wait(forDuration: 5), .run { [weak self] in
+            guard let self, !self.gameOver else { return }
+            self.hud.showRadio(CampaignMission.mission(self.level).radio)
+        }]))
     }
 
     // MARK: - Level Intro
@@ -168,7 +188,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         card.addChild(banner)
 
         let levelLabel = SKLabelNode(fontNamed: "Futura-CondensedExtraBold")
-        levelLabel.text = "LEVEL \(level)"
+        levelLabel.text = "SORTIE \(level)"
         levelLabel.fontSize = 96
         levelLabel.fontColor = UIColor(red: 1.0, green: 0.78, blue: 0.30, alpha: 1.0)
         levelLabel.verticalAlignmentMode = .center
@@ -185,6 +205,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
 
         let objective = SKLabelNode(fontNamed: "Courier-Bold")
         objective.text = isSeaLevel ? "RESCUE THE HOSTAGES FROM THE ISLANDS" : "RESCUE THE HOSTAGES"
+        if let bossEncounter { objective.text = "RESCUE THE HOSTAGES · DEFEAT \(bossEncounter.title)" }
         objective.fontSize = 28
         objective.fontColor = UIColor(white: 0.85, alpha: 1.0)
         objective.verticalAlignmentMode = .center
@@ -208,9 +229,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         dropPlayerBomb()
     }
 
-    // MARK: - Siri Remote Double-Swipe Boost
+    // MARK: - Siri Remote Double-Swipe Actions
     //
-    // Swiping the touch surface twice in the same direction boosts the chopper that way.
+    // Two downward swipes drop a bomb; other matching swipe pairs boost that way.
     // UIKit swipe recognizers run alongside the GameController touch-pad steering.
 
     private var swipeRecognizers: [UISwipeGestureRecognizer] = []
@@ -235,13 +256,24 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     }
 
     @objc private func handleSwipe(_ recognizer: UISwipeGestureRecognizer) {
-        guard !gameOver, !isGamePaused else { return }
-        let now = CACurrentMediaTime()
-        if recognizer.direction == lastSwipeDirection, now - lastSwipeTime <= doubleSwipeWindow {
+        guard recognizer.state == .ended else { return }
+        handleSwipe(direction: recognizer.direction, at: CACurrentMediaTime())
+    }
+
+    func handleSwipe(direction: UISwipeGestureRecognizer.Direction, at now: TimeInterval) {
+        guard !gameOver, !isGamePaused, helicopter.state != .destroyed else {
             lastSwipeDirection = nil
-            boostToward(recognizer.direction)
+            return
+        }
+        if direction == lastSwipeDirection, now - lastSwipeTime <= doubleSwipeWindow {
+            lastSwipeDirection = nil
+            if direction == .down {
+                dropPlayerBomb()
+            } else {
+                boostToward(direction)
+            }
         } else {
-            lastSwipeDirection = recognizer.direction
+            lastSwipeDirection = direction
             lastSwipeTime = now
         }
     }
@@ -362,6 +394,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         // Islands under each hostage hut.
         for posX in GameConfig.barracksPositions {
             let island = Island(centerX: posX, width: GameConfig.islandWidth, seed: UInt64(posX))
+            if let view { island.prepareArtwork(in: view) }
             island.zPosition = 0.55
             worldNode.addChild(island)
             islands.append(island)
@@ -401,6 +434,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     private func buildBase() {
         base = Base(style: isSeaLevel ? .carrier : .airfield)
         worldNode.addChild(base)
+        let signal = Effects.signalSmoke(color: CampaignStyle.amber)
+        signal.position = CGPoint(x: GameConfig.baseX - 150, y: GameConfig.groundLevel + 40)
+        signal.zPosition = 0.8; worldNode.addChild(signal)
     }
 
     private func buildBarracks() {
@@ -408,6 +444,14 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
             let barracks = Barracks(positionX: posX, style: isSeaLevel ? .hut : .barracks)
             barracksArray.append(barracks)
             worldNode.addChild(barracks)
+            if level == 2 || level == 7 {
+                let smoke = Effects.signalSmoke(color: UIColor(white: 0.1, alpha: 1), scale: 2)
+                smoke.position = CGPoint(x: posX + 180, y: GameConfig.groundLevel + 40)
+                smoke.zPosition = -0.5; worldNode.addChild(smoke)
+                let fire = Effects.fireball(radius: 18, duration: 1.8)
+                fire.position = CGPoint(x: posX + 180, y: GameConfig.groundLevel + 15)
+                fire.zPosition = -0.4; worldNode.addChild(fire)
+            }
         }
     }
 
@@ -475,7 +519,13 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         background.update(cameraX: cameraNode.position.x)
 
         if helicopter.isBoosting {
-            spawnBoostStreaks()
+            boostEffectElapsed += deltaTime
+            if boostEffectElapsed >= 1.0 / 20 {
+                boostEffectElapsed.formTruncatingRemainder(dividingBy: 1.0 / 20)
+                spawnBoostStreaks()
+            }
+        } else {
+            boostEffectElapsed = 0
         }
 
         // Update hostages
@@ -485,6 +535,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         checkBaseSupport()
 
         // Update enemies
+        updateBoss(deltaTime: deltaTime)
         updateTanks(currentTime: currentTime, deltaTime: deltaTime)
         updateJets(currentTime: currentTime, deltaTime: deltaTime)
 
@@ -508,6 +559,16 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         hud.updateRemaining(remainingHostages)
         hud.updateScore(score)
         hud.updateDangerLevel(difficultyManager.dangerLevel)
+        let nextCamp = barracksArray.filter { $0.state == .closed }.min { abs($0.position.x - helicopter.position.x) < abs($1.position.x - helicopter.position.x) }
+        let nextPerson = hostages.filter { $0.state == .released || $0.state == .walking }.min { abs($0.position.x - helicopter.position.x) < abs($1.position.x - helicopter.position.x) }
+        let goHome = helicopter.isFull || (helicopter.passengers > 0 && nextPerson == nil)
+        let targetX = goHome ? GameConfig.baseX : (nextPerson?.position.x ?? nextCamp?.position.x ?? GameConfig.baseX)
+        let task = goHome ? "RETURN TO HAVEN" : (nextPerson != nil ? "LAND BESIDE SURVIVORS" : "OPEN THE NEXT CAMP")
+        if let boss, !boss.isDefeated, rescueObjectiveComplete || boss.isEngaged {
+            hud.updateNavigation(task: "DEFEAT \(boss.encounter.title)", delta: boss.position.x - helicopter.position.x, worldX: helicopter.position.x)
+        } else {
+            hud.updateNavigation(task: task, delta: targetX - helicopter.position.x, worldX: helicopter.position.x)
+        }
         hud.updateBoost(fraction: helicopter.boostMeterFraction, isBoosting: helicopter.isBoosting)
     }
 
@@ -543,13 +604,14 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
 
             let heliPos: CGPoint? = (helicopter.state != .destroyed) ? helicopter.position : nil
 
-            // Set up boarding callback before update so we capture the boarding event
-            hostage.onBoard = { [weak self, weak hostage] in
-                guard let self = self, hostage != nil else { return }
-                guard !self.helicopter.isFull else { return }
-                self.helicopter.loadPassenger()
-                self.score += GameConfig.scorePerHostageLoaded
-                self.hud.updatePassengers(self.helicopter.passengers)
+            // Install once; rebuilding this closure for every survivor every frame adds churn.
+            if hostage.onBoard == nil {
+                hostage.onBoard = { [weak self, weak hostage] in
+                    guard let self, hostage != nil, !self.helicopter.isFull else { return }
+                    self.helicopter.loadPassenger()
+                    self.score += GameConfig.scorePerHostageLoaded
+                    self.hud.updatePassengers(self.helicopter.passengers)
+                }
             }
 
             hostage.update(
@@ -590,10 +652,31 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
 
     // MARK: - Enemy Updates
 
+    private func updateBoss(deltaTime: TimeInterval) {
+        guard let boss else { return }
+        let target = helicopter.state != .destroyed && !helicopter.isGrounded ? helicopter.position : nil
+        for shot in boss.update(deltaTime: deltaTime, target: target) { worldNode.addChild(shot) }
+        if boss.isEngaged && !bossAnnounced {
+            bossAnnounced = true
+            hud.showMessage("BOSS CONTACT · \(boss.encounter.title)", duration: 3)
+        }
+        hud.updateBoss(boss)
+    }
+
+    func damageBoss(byBomb: Bool) {
+        guard !gameOver, let boss, boss.parent != nil else { return }
+        if boss.takeDamage(byBomb ? 6 : 1) {
+            score += boss.encounter.reward
+            hud.showMessage("\(boss.encounter.title) DESTROYED! +\(boss.encounter.reward)", duration: 3)
+        }
+        hud.updateBoss(boss)
+    }
+
     private func updateTanks(currentTime: TimeInterval, deltaTime: TimeInterval) {
         for tank in tanks {
-            guard tank.parent != nil else { continue }
+            guard tank.parent != nil, tank.health > 0 else { continue }
             tank.update(deltaTime: deltaTime, helicopterPosition: helicopter.position)
+            if boss?.isEngaged == true { continue }
 
             if let bullet = tank.fire(at: currentTime, toward: helicopter.position) {
                 worldNode.addChild(bullet)
@@ -605,6 +688,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         for jet in jets {
             guard jet.parent != nil else { continue }
             jet.update(deltaTime: deltaTime)
+            if boss?.isEngaged == true { continue }
 
             // Fire if jet is within horizontal range of helicopter
             let horizDistance = abs(jet.position.x - helicopter.position.x)
@@ -628,14 +712,16 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     // MARK: - Enemy Spawning
 
     private func spawnEnemies(currentTime: TimeInterval) {
+        guard boss?.isEngaged != true else { return }
         // Initialize spawn timers on first frame
         if lastTankSpawnTime == 0 { lastTankSpawnTime = currentTime }
         if lastJetSpawnTime == 0 { lastJetSpawnTime = currentTime }
 
-        // Tanks
-        let activeTanks = tanks.filter { $0.parent != nil }
+        // Jeep capacity follows the mission number; sea patrols retain their own difficulty.
+        let activeTanks = tanks.filter { $0.parent != nil && $0.health > 0 }
+        let vehicleLimit = isSeaLevel ? difficultyManager.maxActiveTanks : difficultyManager.maxActiveJeeps
         if currentTime - lastTankSpawnTime > difficultyManager.tankSpawnInterval &&
-           activeTanks.count < difficultyManager.maxActiveTanks {
+           activeTanks.count < vehicleLimit {
             if isSeaLevel {
                 spawnBoat()
             } else {
@@ -841,7 +927,8 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
             let impactPos = tank?.parent != nil ? tank!.position : endPos
             self.spawnBaseExplosion(at: impactPos)
 
-            if let tank = tank, tank.parent != nil {
+            if let tank = tank, tank.parent != nil, tank.health > 0 {
+                tank.health = 0
                 // Disable physics immediately so it stops interacting
                 tank.physicsBody?.categoryBitMask = PhysicsCategory.none
                 tank.physicsBody?.contactTestBitMask = PhysicsCategory.none
@@ -932,10 +1019,8 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     }
 
     private func spawnMissileSmoke(at pos: CGPoint) {
-        let radius = CGFloat.random(in: 3...7)
-        let smoke = SKShapeNode(circleOfRadius: radius)
-        smoke.fillColor = UIColor(white: 0.75, alpha: 0.6)
-        smoke.strokeColor = .clear
+        let diameter = CGFloat.random(in: 10...18)
+        let smoke = SKSpriteNode(texture: BackgroundNode.radialGlowTexture(color: UIColor(white: 0.65, alpha: 0.5), diameter: 32), size: CGSize(width: diameter, height: diameter))
         smoke.position = pos
         smoke.zPosition = 7
         worldNode.addChild(smoke)
@@ -950,83 +1035,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     }
 
     private func spawnBaseExplosion(at point: CGPoint) {
-        let explosion = SKNode()
-        explosion.position = point
-        explosion.zPosition = 10
+        let explosion = Effects.fireball(radius: 105, duration: 0.7)
+        explosion.position = point; explosion.zPosition = 10
         worldNode.addChild(explosion)
-
-        // Bright flash
-        let flash = SKShapeNode(circleOfRadius: 30)
-        flash.fillColor = .white
-        flash.strokeColor = .clear
-        flash.alpha = 1.0
-        explosion.addChild(flash)
-        flash.run(SKAction.sequence([
-            SKAction.group([
-                SKAction.scale(to: 5.0, duration: 0.15),
-                SKAction.fadeOut(withDuration: 0.25)
-            ]),
-            SKAction.removeFromParent()
-        ]))
-
-        // Fireballs
-        let colors: [UIColor] = [.yellow, .orange, .red, UIColor(red: 0.5, green: 0.0, blue: 0.0, alpha: 1.0)]
-        for i in 0..<4 {
-            let fireball = SKShapeNode(circleOfRadius: 18)
-            fireball.fillColor = colors[i]
-            fireball.strokeColor = .clear
-            fireball.alpha = 0.9
-            explosion.addChild(fireball)
-
-            let delay = Double(i) * 0.05
-            fireball.run(SKAction.sequence([
-                SKAction.wait(forDuration: delay),
-                SKAction.group([
-                    SKAction.scale(to: CGFloat(3.5 + Double(i) * 1.2), duration: 0.4),
-                    SKAction.fadeOut(withDuration: 0.55)
-                ]),
-                SKAction.removeFromParent()
-            ]))
-        }
-
-        // Flying debris chunks
-        for _ in 0..<10 {
-            let size = CGFloat.random(in: 3...7)
-            let debris = SKSpriteNode(color: .darkGray, size: CGSize(width: size, height: size))
-            debris.zPosition = 11
-            explosion.addChild(debris)
-
-            let angle = CGFloat.random(in: 0...(.pi * 2))
-            let dist = CGFloat.random(in: 80...200)
-            let dx = cos(angle) * dist
-            let dy = sin(angle) * dist + 60  // bias upward
-
-            debris.run(SKAction.sequence([
-                SKAction.group([
-                    SKAction.moveBy(x: dx, y: dy, duration: 0.7),
-                    SKAction.fadeOut(withDuration: 0.7)
-                ]),
-                SKAction.removeFromParent()
-            ]))
-        }
-
-        // Ground scorch mark that lingers
-        let scorch = SKShapeNode(ellipseOf: CGSize(width: 70, height: 20))
-        scorch.fillColor = UIColor(red: 0.15, green: 0.1, blue: 0.05, alpha: 0.6)
-        scorch.strokeColor = .clear
-        scorch.position = point
-        scorch.zPosition = 0.6
-        worldNode.addChild(scorch)
-        scorch.run(SKAction.sequence([
-            SKAction.wait(forDuration: 5.0),
-            SKAction.fadeOut(withDuration: 2.0),
-            SKAction.removeFromParent()
-        ]))
-
-        explosion.run(SKAction.sequence([
-            SKAction.wait(forDuration: 2.0),
-            SKAction.removeFromParent()
-        ]))
     }
 
     // MARK: - Entity Cleanup
@@ -1039,24 +1050,29 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
 
     // MARK: - Mission Status
 
+    var rescueObjectiveComplete: Bool {
+        let allBarracksOpened = barracksArray.allSatisfy { $0.state != .closed }
+        let livingHostagesInField = hostages.contains {
+            $0.state == .released || $0.state == .walking || $0.state == .boarding
+        }
+        return totalRescued == totalHostages ||
+            (totalRescued > 0 && allBarracksOpened && !livingHostagesInField &&
+             helicopter.passengers == 0 && remainingHostages <= 0)
+    }
+
     private func checkMissionStatus() {
-        // Win condition: all hostages accounted for, all alive ones rescued
         let allBarracksOpened = barracksArray.allSatisfy { $0.state != .closed }
         let livingHostagesInField = hostages.filter {
             $0.state == .released || $0.state == .walking || $0.state == .boarding
         }
-
-        if totalRescued > 0 &&
-           allBarracksOpened &&
-           livingHostagesInField.isEmpty &&
-           helicopter.passengers == 0 &&
-           remainingHostages <= 0 {
-            endGame(won: true)
-            return
-        }
-
-        // Also win if we rescued every single hostage
-        if totalRescued == totalHostages {
+        if rescueObjectiveComplete {
+            if let boss, !boss.isDefeated {
+                if !bossObjectiveAnnounced {
+                    bossObjectiveAnnounced = true
+                    hud.showMessage("SURVIVORS SAFE · DEFEAT \(boss.encounter.title)", duration: 4)
+                }
+                return
+            }
             endGame(won: true)
             return
         }
@@ -1120,34 +1136,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     }
 
     private func spawnExplosion(at point: CGPoint) {
-        let explosion = SKNode()
-        explosion.position = point
-        explosion.zPosition = 10
-
-        // Multiple expanding circles for a nice effect
-        let colors: [UIColor] = [.orange, .red, .yellow]
-        for i in 0..<3 {
-            let circle = SKShapeNode(circleOfRadius: 15)
-            circle.fillColor = colors[i]
-            circle.strokeColor = .clear
-            circle.alpha = 0.9
-            explosion.addChild(circle)
-
-            let delay = Double(i) * 0.08
-            let expand = SKAction.scale(to: CGFloat(3.0 + Double(i) * 0.5), duration: 0.3)
-            let fade = SKAction.fadeOut(withDuration: 0.4)
-            circle.run(SKAction.sequence([
-                SKAction.wait(forDuration: delay),
-                SKAction.group([expand, fade]),
-                SKAction.removeFromParent()
-            ]))
-        }
-
+        let explosion = Effects.fireball(radius: 65, duration: 0.65)
+        explosion.position = point; explosion.zPosition = 10
         worldNode.addChild(explosion)
-        explosion.run(SKAction.sequence([
-            SKAction.wait(forDuration: 1.0),
-            SKAction.removeFromParent()
-        ]))
     }
 
     // MARK: - Game End
@@ -1157,6 +1148,8 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
 
     func endGame(won: Bool) {
         guard !gameOver else { return }
+        // Milestone missions cannot be cleared while their required boss is still alive.
+        if won && bossEncounter != nil && boss?.isDefeated != true { return }
         gameOver = true
         missionWon = won
 
@@ -1179,8 +1172,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
                 self.presentAfterMission(transition: SKTransition.crossFade(withDuration: 1.5)) {
                     let scene = GameOverScene(size: GameConfig.sceneSize)
                     scene.finalScore = self.score
+                    scene.jeepsDestroyed = self.jeepsDestroyed
                     scene.rescued = self.carriedRescued + self.totalRescued
-                    scene.totalHostages = self.totalHostages * self.level
+                    scene.totalHostages = self.carriedRescued + self.carriedDead + self.totalHostages
                     scene.dead = self.carriedDead + self.totalDead
                     scene.won = won
                     scene.level = self.level
@@ -1217,9 +1211,11 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         report(.hostagesKilled(count))
     }
 
-    /// Bookkeeping for a tank or boat the player killed.
-    private func enemyVehicleDestroyed(_ tank: Tank, byBomb: Bool) {
+    /// Applies one player hit and records the vehicle only when that hit destroys it.
+    func damageEnemyVehicle(_ tank: Tank, byBomb: Bool) {
+        guard tank.parent != nil, tank.takeDamage() else { return }
         score += GameConfig.scorePerTankKill
+        if !(tank is Boat) { jeepsDestroyed += 1 }
         report(tank is Boat ? .shipSunk : .tankDestroyed)
         if byBomb { report(.bombKill) }
     }
@@ -1252,13 +1248,15 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
             SKAction.run { [weak self] in
                 guard let self = self else { return }
                 self.presentAfterMission(transition: SKTransition.fade(with: .black, duration: 1.5)) {
-                    GameScene(
+                    MissionBriefingScene(
                         size: GameConfig.sceneSize,
                         level: nextLevel,
                         score: self.score,
                         lives: self.lives,
                         carriedRescued: self.carriedRescued + self.totalRescued,
-                        carriedDead: self.carriedDead + self.totalDead
+                        carriedDead: self.carriedDead + self.totalDead,
+                        jeepsDestroyed: self.jeepsDestroyed,
+                        previousRescued: self.totalRescued
                     )
                 }
             }
@@ -1281,6 +1279,17 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         }
 
         let combined = catA | catB
+
+        if combined == PhysicsCategory.playerBullet | PhysicsCategory.boss {
+            guard let bullet = node(for: PhysicsCategory.playerBullet), bullet.parent != nil else { return }
+            bullet.removeFromParent()
+            damageBoss(byBomb: false)
+            return
+        }
+        if combined == PhysicsCategory.playerBomb | PhysicsCategory.boss {
+            handlePlayerBombImpact(bomb: node(for: PhysicsCategory.playerBomb), contactPoint: contact.contactPoint)
+            return
+        }
 
         // Player bullet + barracks
         if combined == PhysicsCategory.playerBullet | PhysicsCategory.barracks {
@@ -1371,9 +1380,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         bullet?.removeFromParent()
         guard let tankNode = tank as? Tank else { return }
 
-        if tankNode.takeDamage() {
-            enemyVehicleDestroyed(tankNode, byBomb: false)
-        }
+        damageEnemyVehicle(tankNode, byBomb: false)
     }
 
     private func handleBulletHitJet(bullet: SKNode?, jet: SKNode?) {
@@ -1432,15 +1439,14 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         applyBombBlast(at: contactPoint)
     }
 
-    private func applyBombBlast(at point: CGPoint) {
+    func applyBombBlast(at point: CGPoint) {
         let blastRadius = GameConfig.playerBombBlastRadius
+        if let boss, boss.intersectsBlast(at: point, radius: blastRadius) { damageBoss(byBomb: true) }
 
         for tank in tanks {
             guard tank.parent != nil else { continue }
             if hypot(tank.position.x - point.x, tank.position.y - point.y) <= blastRadius {
-                if tank.takeDamage() {
-                    enemyVehicleDestroyed(tank, byBomb: true)
-                }
+                damageEnemyVehicle(tank, byBomb: true)
             }
         }
 
@@ -1512,6 +1518,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     /// timestamp forward by the time spent paused so nothing fires the instant play resumes.
     private func setPaused(_ paused: Bool) {
         guard paused != isGamePaused else { return }
+        lastSwipeDirection = nil
         isGamePaused = paused
         worldNode.isPaused = paused
         physicsWorld.speed = paused ? 0 : 1
@@ -1550,10 +1557,10 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         cameraNode.addChild(overlay)
         pauseOverlay = overlay
 
-        let dim = SKSpriteNode(color: UIColor(red: 0.01, green: 0.01, blue: 0.04, alpha: 0.66), size: size)
+        let dim = SKSpriteNode(color: CampaignStyle.ink.withAlphaComponent(0.82), size: size)
         overlay.addChild(dim)
 
-        let title = MenuStyle.label("PAUSED", font: MenuStyle.titleFont, size: 110, color: MenuStyle.gold)
+        let title = MenuStyle.label("HOLDING PATTERN", font: MenuStyle.titleFont, size: 110, color: MenuStyle.gold)
         title.position = CGPoint(x: 0, y: 150)
         overlay.addChild(title)
 

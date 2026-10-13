@@ -1,27 +1,198 @@
 import SpriteKit
 
-class Helicopter: SKNode {
+/// The cleaned reference body is left-facing. Rotors animate independently of the artwork.
+enum HelicopterSprite {
+    static let animationKey = "helicopterRotors"
+    static let turnAnimationKey = "helicopterTurn"
+    private static let texture: SKTexture = {
+        let texture = SKTexture(imageNamed: "campaign_helicopter")
+        texture.filteringMode = .linear
+        return texture
+    }()
 
-    // MARK: - Sprite textures
-    // All textures are LEFT-facing. Right-facing is achieved via xScale = -1.
-
-    private static func loadTexture(_ name: String) -> SKTexture {
-        let t = SKTexture(imageNamed: name)
-        t.filteringMode = .nearest
-        return t
+    /// Measured landmarks in the three transparent views, from shallow yaw to head-on.
+    /// Each crop has its own padding; align by mast and skids, never by image bounds.
+    private struct TurnPose {
+        let texture: SKTexture
+        let height: CGFloat
+        let hub: CGPoint
+        let skidY: CGFloat
+        let tail: CGPoint?
+        let muzzle: CGPoint
+        let exhaust: CGPoint
     }
 
-    private lazy var texIdle    = Helicopter.loadTexture("chopper")
-    private lazy var texFire    = Helicopter.loadTexture("chopper_fire")
-    private lazy var texDamaged = (0..<3).map { Helicopter.loadTexture("chopper_damaged_\($0)") }
+    private static let turnPoses: [TurnPose] = {
+        let sheet = SKTexture(imageNamed: "campaign_helicopter_turn")
+        func pose(top: CGFloat, height: CGFloat, hub: CGPoint, skidY: CGFloat,
+                  tail: CGPoint?, muzzle: CGPoint, exhaust: CGPoint) -> TurnPose {
+            let crop = SKTexture(rect: CGRect(x: 0, y: 1 - (top + height) / 1536,
+                                              width: 1, height: height / 1536), in: sheet)
+            crop.filteringMode = .linear
+            return TurnPose(texture: crop, height: height, hub: hub, skidY: skidY,
+                            tail: tail, muzzle: muzzle, exhaust: exhaust)
+        }
+        return [
+            pose(top: 0, height: 543, hub: CGPoint(x: 361, y: 42), skidY: 534,
+                 tail: CGPoint(x: 964, y: 117), muzzle: CGPoint(x: 48, y: 400),
+                 exhaust: CGPoint(x: 586, y: 235)),
+            pose(top: 543, height: 505, hub: CGPoint(x: 490, y: 19), skidY: 492,
+                 tail: CGPoint(x: 824, y: 96), muzzle: CGPoint(x: 251, y: 350),
+                 exhaust: CGPoint(x: 616, y: 187)),
+            pose(top: 1048, height: 488, hub: CGPoint(x: 511, y: 17), skidY: 459,
+                 tail: nil, muzzle: CGPoint(x: 511, y: 370),
+                 exhaust: CGPoint(x: 511, y: 145))
+        ]
+    }()
+
+    static func size(width: CGFloat) -> CGSize {
+        let sourceSize = texture.size()
+        return CGSize(width: width, height: width * sourceSize.height / sourceSize.width)
+    }
+
+    /// Normalized coordinates measured on the source PNG, with its origin at the top left.
+    static func point(x: CGFloat, y: CGFloat, in size: CGSize) -> CGPoint {
+        CGPoint(x: (x - 0.5) * size.width, y: (0.5 - y) * size.height)
+    }
+
+    static func makeNode(width: CGFloat, facing: FacingDirection) -> SKSpriteNode {
+        let sprite = SKSpriteNode(texture: texture, size: size(width: width))
+        sprite.userData = NSMutableDictionary()
+        sprite.userData?["helicopterWidth"] = width
+        let rotors = SKNode()
+        rotors.name = "rotors"
+        rotors.zPosition = 1
+        sprite.addChild(rotors)
+
+        let mainHub = point(x: 0.319, y: 0.122, in: sprite.size)
+        let halfSpan = width * 0.35
+        let bladeColor = UIColor(white: 0.30, alpha: 1)
+        let outline = UIColor(white: 0.12, alpha: 1)
+        let mainBlade = SKShapeNode(rectOf: CGSize(width: halfSpan * 2, height: width * 0.006), cornerRadius: 1)
+        mainBlade.fillColor = bladeColor
+        mainBlade.strokeColor = outline
+        mainBlade.lineWidth = width * 0.0025
+        mainBlade.position = mainHub
+        mainBlade.name = "mainBlade"
+        rotors.addChild(mainBlade)
+
+        let hub = SKShapeNode(circleOfRadius: width * 0.007)
+        hub.name = "mainHub"
+        hub.position = mainHub
+        hub.fillColor = bladeColor
+        hub.strokeColor = outline
+        hub.lineWidth = width * 0.0025
+        hub.zPosition = 2
+        rotors.addChild(hub)
+
+        let tail = SKNode()
+        tail.name = "tailBlades"
+        tail.position = point(x: 0.972, y: 0.222, in: sprite.size)
+        rotors.addChild(tail)
+        let tailBlade = SKShapeNode(rectOf: CGSize(width: width * 0.12, height: width * 0.009), cornerRadius: 1)
+        tailBlade.fillColor = UIColor(white: 0.47, alpha: 1)
+        tailBlade.strokeColor = outline
+        tailBlade.lineWidth = width * 0.0025
+        tail.addChild(tailBlade)
+        animate(sprite, facing: facing)
+        return sprite
+    }
+
+    static func animate(_ sprite: SKSpriteNode, facing: FacingDirection, turning: Bool = false) {
+        let targetFrame = facing == .left ? 0 : 6
+        let startFrame = sprite.userData?["yawFrame"] as? Int ?? targetFrame
+        sprite.removeAction(forKey: turnAnimationKey)
+        if turning && startFrame != targetFrame {
+            let turn = SKAction.customAction(withDuration: GameConfig.helicopterTurnDuration) { node, elapsed in
+                guard let sprite = node as? SKSpriteNode else { return }
+                let progress = min(1, CGFloat(elapsed) / CGFloat(GameConfig.helicopterTurnDuration))
+                let frame = Int((CGFloat(startFrame) + CGFloat(targetFrame - startFrame) * progress).rounded())
+                applyPose(frame, to: sprite)
+            }
+            sprite.run(.sequence([
+                turn,
+                .run { [weak sprite] in
+                    guard let sprite else { return }
+                    applyPose(targetFrame, to: sprite)
+                }
+            ]), withKey: turnAnimationKey)
+        } else {
+            applyPose(targetFrame, to: sprite)
+        }
+        // Turning changes facing without restarting the rotor phase.
+        guard sprite.action(forKey: animationKey) == nil,
+              let mainBlade = sprite.childNode(withName: "rotors/mainBlade"),
+              let tail = sprite.childNode(withName: "rotors/tailBlades") else { return }
+        let spin = SKAction.customAction(withDuration: 3600) { _, elapsed in
+            let phase = elapsed * GameConfig.rotorSpeedFlying * 2 * .pi
+            mainBlade.xScale = max(0.08, abs(cos(phase)))
+            mainBlade.zRotation = sin(phase) * 0.025
+            tail.zRotation = -phase * 4
+        }
+        sprite.run(.repeatForever(spin), withKey: animationKey)
+    }
+
+    private static func applyPose(_ frame: Int, to sprite: SKSpriteNode) {
+        let width = sprite.userData?["helicopterWidth"] as? CGFloat ?? 210
+        let sideSize = size(width: width)
+        let sideHub = point(x: 0.319, y: 0.122, in: sideSize)
+        let mirrored = frame > 3
+        let angleFrame = min(frame, 6 - frame)
+        sprite.userData?["yawFrame"] = frame
+        // Mirroring selects the opposite views; the aircraft is never flattened.
+        sprite.xScale = mirrored ? -1 : 1
+
+        let hub: CGPoint
+        let tail: CGPoint?
+        let muzzle: CGPoint
+        let exhaust: CGPoint
+        if angleFrame == 0 {
+            sprite.texture = texture
+            sprite.size = sideSize
+            sprite.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+            hub = sideHub
+            tail = point(x: 0.972, y: 0.222, in: sideSize)
+            muzzle = point(x: 0.013, y: 0.75, in: sideSize)
+            exhaust = point(x: 0.535, y: 0.407, in: sideSize)
+        } else {
+            let pose = turnPoses[angleFrame - 1]
+            let scale = sideSize.height * (0.846 - 0.122) / (pose.skidY - pose.hub.y)
+            let yaw = CGFloat(angleFrame) * .pi / 6
+            hub = CGPoint(x: sideHub.x * cos(yaw), y: sideHub.y)
+            let poseSize = CGSize(width: 1024 * scale, height: pose.height * scale)
+            sprite.texture = pose.texture
+            sprite.size = poseSize
+            sprite.anchorPoint = CGPoint(x: pose.hub.x / 1024 - hub.x / poseSize.width,
+                                         y: 1 - pose.hub.y / pose.height - hub.y / poseSize.height)
+            func local(_ pixel: CGPoint) -> CGPoint {
+                CGPoint(x: hub.x + (pixel.x - pose.hub.x) * scale,
+                        y: hub.y - (pixel.y - pose.hub.y) * scale)
+            }
+            tail = pose.tail.map(local)
+            muzzle = local(pose.muzzle)
+            exhaust = local(pose.exhaust)
+        }
+        sprite.childNode(withName: "rotors/mainBlade")?.position = hub
+        sprite.childNode(withName: "rotors/mainHub")?.position = hub
+        let tailNode = sprite.childNode(withName: "rotors/tailBlades")
+        tailNode?.isHidden = tail == nil
+        if let tail { tailNode?.position = tail }
+        sprite.childNode(withName: "muzzleFlash")?.position = muzzle
+        let plume = sprite.childNode(withName: "boostFlame")
+        plume?.position = exhaust
+        plume?.alpha = angleFrame == 3 ? 0 : 1
+    }
+}
+
+class Helicopter: SKNode {
 
     // MARK: - Visual nodes
 
     private var bodyNode: SKSpriteNode!
-    private var rotor: RotorNode!
     private var boostFlame: SKNode!
+    private var muzzleFlash: SKShapeNode!
 
-    private let spriteSize = CGSize(width: 180, height: 88)
+    private let spriteSize = HelicopterSprite.size(width: 210)
 
     // MARK: - Properties
 
@@ -62,13 +233,14 @@ class Helicopter: SKNode {
         guard canBoost else { return false }
         boostTimeRemaining = GameConfig.boostDuration
         boostDirection = direction
-        rotor.revolutionsPerSecond = GameConfig.rotorSpeedBoosting
+        updateRotorSpeed()
         boostFlame.isHidden = false
         return true
     }
 
     /// Advances boost timers; call once per frame.
     func update(deltaTime: TimeInterval) {
+        transitionCooldown = max(0, transitionCooldown - deltaTime)
         if boostTimeRemaining > 0 {
             boostTimeRemaining -= deltaTime
             if boostTimeRemaining <= 0 {
@@ -85,7 +257,7 @@ class Helicopter: SKNode {
         boostDirection = .zero
         boostFlame.isHidden = true
         if state != .destroyed {
-            rotor.revolutionsPerSecond = isGrounded ? GameConfig.rotorSpeedGrounded : GameConfig.rotorSpeedFlying
+            updateRotorSpeed()
         }
     }
 
@@ -121,18 +293,28 @@ class Helicopter: SKNode {
     // MARK: - Visual setup
 
     private func buildVisual() {
-        bodyNode = SKSpriteNode(texture: texIdle, size: spriteSize)
+        bodyNode = HelicopterSprite.makeNode(width: spriteSize.width, facing: facing)
         bodyNode.name = "heliBody"
+        // Align the bottom of the skids in the padded PNG with the landing surface.
+        bodyNode.position.y = spriteSize.height * (0.846 - 0.5) - 25
         addChild(bodyNode)
 
-        // Rotors ride on the body so they tilt and mirror with it.
-        rotor = RotorNode(scale: 1.0)
-        rotor.revolutionsPerSecond = GameConfig.rotorSpeedFlying
-        bodyNode.addChild(rotor)
-
         boostFlame = buildBoostFlame()
+        boostFlame.name = "boostFlame"
         boostFlame.isHidden = true
         bodyNode.addChild(boostFlame)
+
+        let flashPath = CGMutablePath()
+        flashPath.move(to: CGPoint(x: 0, y: 3))
+        flashPath.addLine(to: CGPoint(x: 20, y: 0))
+        flashPath.addLine(to: CGPoint(x: 0, y: -3))
+        flashPath.closeSubpath()
+        muzzleFlash = SKShapeNode(path: flashPath)
+        muzzleFlash.name = "muzzleFlash"
+        muzzleFlash.fillColor = .yellow
+        muzzleFlash.strokeColor = .orange
+        muzzleFlash.isHidden = true
+        bodyNode.addChild(muzzleFlash)
 
         updateVisual()
     }
@@ -140,7 +322,8 @@ class Helicopter: SKNode {
     /// Exhaust plume that streams back from the turbine outlet while boosting.
     private func buildBoostFlame() -> SKNode {
         let container = SKNode()
-        container.position = CGPoint(x: -22, y: 22)   // turbine exhaust, top rear of the cabin
+        container.position = HelicopterSprite.point(x: 0.535, y: 0.407, in: spriteSize)
+        container.xScale = -1
         container.zPosition = -0.5
 
         func plume(length: CGFloat, thickness: CGFloat, color: UIColor) -> SKShapeNode {
@@ -169,17 +352,22 @@ class Helicopter: SKNode {
         return container
     }
 
-    /// Single method that sets both texture and facing direction on the sprite.
-    private func updateVisual() {
+    /// Body, rotors, muzzle, and exhaust share the same facing transform.
+    private func updateVisual(turning: Bool = false) {
         guard state != .destroyed else { return }
-        bodyNode.texture = isFiring ? texFire : texIdle
-        // Textures are drawn RIGHT-facing. Flip for left.
-        bodyNode.xScale = facing == .left ? -1 : 1
-        rotor.facingLeft = facing == .left
+        HelicopterSprite.animate(bodyNode, facing: facing, turning: turning)
+        updateRotorSpeed()
+        muzzleFlash.xScale = -1
+    }
+
+    private func updateRotorSpeed() {
+        let speed = isBoosting ? GameConfig.rotorSpeedBoosting
+            : (isGrounded || state == .destroyed ? GameConfig.rotorSpeedGrounded : GameConfig.rotorSpeedFlying)
+        bodyNode.action(forKey: HelicopterSprite.animationKey)?.speed = speed / GameConfig.rotorSpeedFlying
     }
 
     private func setupPhysics() {
-        let physSize = CGSize(width: spriteSize.width * 0.65, height: spriteSize.height * 0.65)
+        let physSize = CGSize(width: 180 * 0.65, height: 88 * 0.65)
         let body = SKPhysicsBody(rectangleOf: physSize)
         body.isDynamic = true
         body.allowsRotation = false
@@ -209,10 +397,6 @@ class Helicopter: SKNode {
             } else {
                 return
             }
-        }
-
-        if transitionCooldown > 0 {
-            transitionCooldown -= deltaTime
         }
 
         if dx < -0.3 {
@@ -264,12 +448,13 @@ class Helicopter: SKNode {
     // MARK: - Facing
 
     func setFacing(_ direction: FacingDirection) {
+        guard state != .destroyed else { return }
         guard direction != facing, transitionCooldown <= 0 else { return }
         guard direction == .left || direction == .right else { return }
 
         facing = direction
-        updateVisual()
-        transitionCooldown = 0.2
+        updateVisual(turning: true)
+        transitionCooldown = GameConfig.helicopterTurnDuration
     }
 
     // MARK: - Firing visuals
@@ -277,7 +462,7 @@ class Helicopter: SKNode {
     func setFiring(_ active: Bool) {
         guard active != isFiring, state != .destroyed else { return }
         isFiring = active
-        updateVisual()
+        if !active { muzzleFlash.isHidden = true }
     }
 
     // MARK: - Combat
@@ -285,23 +470,15 @@ class Helicopter: SKNode {
     func fire() -> Bullet? {
         guard state != .destroyed else { return nil }
 
-        let halfW = bodyNode.size.width / 2
-        let bulletOffset: CGPoint
-        let bulletDirection: CGVector
-
-        switch facing {
-        case .right:
-            let angle = currentTiltAngle
-            bulletOffset = CGPoint(x: halfW + 5, y: 0)
-            bulletDirection = CGVector(dx: cos(angle), dy: sin(angle))
-        case .left:
-            let angle = CGFloat.pi + currentTiltAngle
-            bulletOffset = CGPoint(x: -(halfW + 5), y: 0)
-            bulletDirection = CGVector(dx: cos(angle), dy: sin(angle))
-        case .forward:
-            bulletOffset = CGPoint(x: halfW + 5, y: 0)
-            bulletDirection = CGVector(dx: 1, dy: 0)
-        }
+        // During the first half of a turn the muzzle still points in the old direction.
+        let angle = currentTiltAngle + (bodyNode.xScale > 0 ? .pi : 0)
+        let bulletDirection = CGVector(dx: cos(angle), dy: sin(angle))
+        let bulletOffset = bodyNode.convert(muzzleFlash.position, to: self)
+        muzzleFlash.isHidden = false
+        muzzleFlash.run(.sequence([
+            .wait(forDuration: 0.06),
+            .run { [weak self] in self?.muzzleFlash.isHidden = true }
+        ]), withKey: "flash")
 
         let bullet = Bullet(owner: .player, direction: bulletDirection, speed: GameConfig.playerBulletSpeed)
         bullet.position = CGPoint(x: position.x + bulletOffset.x, y: position.y + bulletOffset.y)
@@ -324,7 +501,7 @@ class Helicopter: SKNode {
             speed: GameConfig.playerBombSpeed,
             kind: .bomb
         )
-        bomb.position = CGPoint(x: position.x, y: position.y - bodyNode.size.height / 2 - 10)
+        bomb.position = CGPoint(x: position.x, y: position.y - spriteSize.height / 2 - 10)
         return bomb
     }
 
@@ -362,10 +539,12 @@ class Helicopter: SKNode {
     }
 
     private func destroy() {
+        finishTurn()
         state = .destroyed
         isFiring = false
         cancelBoost()
-        rotor.revolutionsPerSecond = GameConfig.rotorSpeedGrounded   // winding down as it falls
+        updateRotorSpeed()
+        muzzleFlash.isHidden = true
         physicsBody?.categoryBitMask = PhysicsCategory.none
         physicsBody?.contactTestBitMask = PhysicsCategory.none
 
@@ -417,10 +596,12 @@ class Helicopter: SKNode {
     /// bubbles. Ends with `onCrashComplete`, like a crash on land.
     func crashIntoWater() {
         guard state != .destroyed else { return }
+        finishTurn()
         state = .destroyed
         isFiring = false
         cancelBoost()
-        rotor.revolutionsPerSecond = GameConfig.rotorSpeedGrounded
+        updateRotorSpeed()
+        muzzleFlash.isHidden = true
         physicsBody?.categoryBitMask = PhysicsCategory.none
         physicsBody?.contactTestBitMask = PhysicsCategory.none
 
@@ -465,30 +646,12 @@ class Helicopter: SKNode {
     }
 
     private func showCrashSequence() {
-        let crashSize = CGSize(width: spriteSize.width * 1.3, height: spriteSize.height * 1.6)
-
         // Reset rotation on both parent node (from fall spin) and body node
         self.zRotation = 0
         bodyNode.zRotation = 0
-        bodyNode.xScale = 1
 
-        // The wreck textures carry their own broken blades.
-        rotor.revolutionsPerSecond = 0
-        rotor.isHidden = true
-
-        let showDamage0 = SKAction.run { [weak self] in
-            guard let self else { return }
-            self.bodyNode.texture = self.texDamaged[0]
-            self.bodyNode.size = crashSize
-        }
-        let showDamage1 = SKAction.run { [weak self] in
-            guard let self else { return }
-            self.bodyNode.texture = self.texDamaged[1]
-        }
-        let showDamage2 = SKAction.run { [weak self] in
-            guard let self else { return }
-            self.bodyNode.texture = self.texDamaged[2]
-        }
+        // Keep the same aircraft on impact, with stopped rotors and a scorched fuselage.
+        bodyNode.removeAllActions()
 
         // Fireball on impact
         let fireball = Effects.fireball(radius: 150, duration: 0.7)
@@ -507,11 +670,11 @@ class Helicopter: SKNode {
         }
 
         bodyNode.run(SKAction.sequence([
-            showDamage0,
+            SKAction.colorize(with: .orange, colorBlendFactor: 0.5, duration: 0),
             SKAction.wait(forDuration: 0.5),
-            showDamage1,
+            SKAction.colorize(with: .darkGray, colorBlendFactor: 0.65, duration: 0.1),
             SKAction.wait(forDuration: 0.6),
-            showDamage2,
+            SKAction.colorize(with: .black, colorBlendFactor: 0.8, duration: 0.1),
             SKAction.wait(forDuration: 0.8),
             SKAction.fadeOut(withDuration: 1.0),
             SKAction.run { [weak self] in
@@ -522,6 +685,11 @@ class Helicopter: SKNode {
 
     // MARK: - Landing / takeoff
 
+    private func finishTurn() {
+        HelicopterSprite.animate(bodyNode, facing: facing)
+        transitionCooldown = 0
+    }
+
     func land() {
         state = .grounded
         currentTiltAngle = 0
@@ -531,12 +699,12 @@ class Helicopter: SKNode {
             boostCooldownRemaining = GameConfig.boostCooldown
             endBoostVisuals()
         }
-        rotor.revolutionsPerSecond = GameConfig.rotorSpeedGrounded
+        updateRotorSpeed()
     }
 
     func takeOff() {
         state = .flying
-        rotor.revolutionsPerSecond = GameConfig.rotorSpeedFlying
+        updateRotorSpeed()
     }
 
     // MARK: - Passengers
@@ -582,8 +750,8 @@ class Helicopter: SKNode {
         currentTiltAngle = 0
 
         cancelBoost()
-        rotor.isHidden = false
-        rotor.revolutionsPerSecond = GameConfig.rotorSpeedFlying
+        muzzleFlash.removeAllActions()
+        muzzleFlash.isHidden = true
         updateVisual()
 
         setupPhysics()

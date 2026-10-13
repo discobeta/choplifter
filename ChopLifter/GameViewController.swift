@@ -3,7 +3,14 @@ import SpriteKit
 
 class GameViewController: UIViewController {
 
-    override var canBecomeFirstResponder: Bool { true }
+    private var isEnteringPilotName = false
+
+    /// UIKit owns keyboard, remote, and controller input while a modal is open.
+    var acceptsGameInput: Bool {
+        !isEnteringPilotName && presentedViewController == nil
+    }
+
+    override var canBecomeFirstResponder: Bool { acceptsGameInput }
 
     override func loadView() {
         let skView = SKView(frame: UIScreen.main.bounds)
@@ -15,15 +22,29 @@ class GameViewController: UIViewController {
 
         guard let skView = view as? SKView else { return }
 
-        skView.showsFPS = true
-        skView.showsNodeCount = true
+        skView.showsFPS = false
+        skView.showsNodeCount = false
         skView.ignoresSiblingOrder = true
+        skView.shouldCullNonVisibleNodes = true
+        skView.preferredFramesPerSecond = 60
+        #if DEBUG
+        let performanceHUD = ProcessInfo.processInfo.arguments.contains("-performanceHUD")
+        skView.showsFPS = performanceHUD
+        skView.showsNodeCount = performanceHUD
+        skView.showsDrawCount = performanceHUD
+        #endif
 
         // Launch argument `-startLevel N` skips the menu and opens level N (handy for testing).
         let startLevel = UserDefaults.standard.integer(forKey: "startLevel")
-        let scene: SKScene = startLevel > 0
+        var scene: SKScene = startLevel > 0
             ? GameScene(size: GameConfig.sceneSize, level: startLevel)
             : MenuScene(size: GameConfig.sceneSize)
+        #if DEBUG
+        let briefingLevel = UserDefaults.standard.integer(forKey: "briefingLevel")
+        if briefingLevel > 0 {
+            scene = MissionBriefingScene(size: GameConfig.sceneSize, level: briefingLevel)
+        }
+        #endif
         scene.scaleMode = .aspectFit
         skView.presentScene(scene)
 
@@ -32,11 +53,12 @@ class GameViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        becomeFirstResponder()
+        if acceptsGameInput { becomeFirstResponder() }
     }
 
     override var keyCommands: [UIKeyCommand]? {
-        [
+        guard acceptsGameInput else { return [] }
+        return [
             UIKeyCommand(input: " ", modifierFlags: [], action: #selector(primaryActionKeyDown)),
             UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(primaryActionKeyDown)),
             UIKeyCommand(input: UIKeyCommand.inputUpArrow, modifierFlags: [], action: #selector(moveUp)),
@@ -56,6 +78,11 @@ class GameViewController: UIViewController {
             UIKeyCommand(input: "p", modifierFlags: [], action: #selector(togglePause)),
             UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(menuAction))
         ]
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        guard acceptsGameInput else { return false }
+        return super.canPerformAction(action, withSender: sender)
     }
 
     @objc private func primaryActionKeyDown() {
@@ -159,20 +186,33 @@ class GameViewController: UIViewController {
 
     /// Asks for a call sign with the system keyboard. Completion gets nil when cancelled.
     func promptForPilotName(completion: @escaping (String?) -> Void) {
+        guard acceptsGameInput else { return }
+        isEnteringPilotName = true
+        resignFirstResponder()
+
         let alert = UIAlertController(title: "NEW PILOT", message: "Enter your call sign", preferredStyle: .alert)
         alert.addTextField { field in
             field.placeholder = "Call sign"
+            field.accessibilityIdentifier = "pilotCallSign"
             field.autocapitalizationType = .allCharacters
+            field.autocorrectionType = .no
+            field.spellCheckingType = .no
         }
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in
-            self?.becomeFirstResponder()
-            completion(nil)
+        // Restore input only after the keyboard and alert have finished dismissing.
+        let finish: (String?) -> Void = { [weak self, weak alert] name in
+            alert?.dismiss(animated: true) {
+                self?.isEnteringPilotName = false
+                self?.becomeFirstResponder()
+                completion(name)
+            }
+        }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in finish(nil) })
+        alert.addAction(UIAlertAction(title: "Enlist", style: .default) { [weak alert] _ in
+            finish(alert?.textFields?.first?.text ?? "")
         })
-        alert.addAction(UIAlertAction(title: "Enlist", style: .default) { [weak self, weak alert] _ in
-            self?.becomeFirstResponder()
-            completion(alert?.textFields?.first?.text ?? "")
-        })
-        present(alert, animated: true)
+        present(alert, animated: true) { [weak alert] in
+            alert?.textFields?.first?.becomeFirstResponder()
+        }
     }
 
     /// tvOS delivers a "Menu" UIPress for the Siri Remote's Back button, a game controller's
@@ -196,6 +236,10 @@ class GameViewController: UIViewController {
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        guard acceptsGameInput else {
+            super.pressesBegan(presses, with: event)
+            return
+        }
         let unhandled = presses.filter { !handleMenuNavigationPress($0) && !handleMenuPress($0) }
         if !unhandled.isEmpty {
             super.pressesBegan(unhandled, with: event)
@@ -224,6 +268,10 @@ class GameViewController: UIViewController {
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        guard acceptsGameInput else {
+            super.pressesEnded(presses, with: event)
+            return
+        }
         let unhandled = presses.filter { $0.type != .menu || !(currentScene is GameScene || currentScene is MenuNavigable) }
         if !unhandled.isEmpty {
             super.pressesEnded(unhandled, with: event)
