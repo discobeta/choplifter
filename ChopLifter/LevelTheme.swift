@@ -40,6 +40,8 @@ struct LevelTheme {
         /// Rain streaks and periodic lightning over the whole screen.
         case storm
         case sandstorm
+        /// Clear night air with drifting points of light.
+        case fireflies
     }
 
     let foliage: Foliage
@@ -56,36 +58,76 @@ struct LevelTheme {
     var tint: UIColor = .white
     var tintAmount: CGFloat = 0
 
-    static let all: [LevelTheme] = CampaignMission.all.enumerated().map { index, mission in
+    /// Caps for each enemy type on this level.
+    var enemies = EnemyMix()
+    /// Parallax foreground sprite, or nil for open ground.
+    var foregroundSprite: String? = nil
+
+    private struct Palette {
+        let ground: UIColor, detail: UIColor, dirt: UIColor
+        init(_ groundHex: UInt32, _ detailHex: UInt32, _ dirtHex: UInt32) {
+            func color(_ hex: UInt32) -> UIColor {
+                UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                        blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+            }
+            ground = color(groundHex); detail = color(detailHex); dirt = color(dirtHex)
+        }
+    }
+
+    private static func palette(for mission: CampaignMission) -> Palette {
         let sea = mission.terrain == .sea
-        let sand = mission.environment == .desert || mission.environment == .beach
-        let urban = mission.environment == .city
-        let ground: UIColor = sea ? UIColor(red: 0.12, green: 0.22, blue: 0.23, alpha: 1)
-            : sand ? UIColor(red: 0.48, green: 0.38, blue: 0.24, alpha: 1)
-            : urban ? UIColor(red: 0.21, green: 0.20, blue: 0.19, alpha: 1)
-            : mission.environment == .village ? UIColor(red: 0.29, green: 0.23, blue: 0.15, alpha: 1)
-            : UIColor(red: 0.18, green: 0.20, blue: 0.11, alpha: 1)
+        switch mission.environment {
+        case .desert, .beach: return sea ? Palette(0x1F383B, 0x5C7870, 0x9C7A4F) : Palette(0x7A613D, 0xA6875C, 0x9C7A4F)
+        case .city: return Palette(0x363330, 0x57524A, 0x61594D)
+        case .village: return Palette(0x4A3B26, 0x3D4526, 0x4F452B)
+        case .river: return sea ? Palette(0x1F383B, 0x5C7870, 0x4F452B) : Palette(0x2E331C, 0x3D4526, 0x4F452B)
+        case .paddy: return mission.night ? Palette(0x163A3C, 0x9FD0D6, 0x1F4F45) : Palette(0x4F8A35, 0xDFF0D6, 0x6FA046)
+        case .temple: return mission.backgroundVariant == 1 ? Palette(0x7A4A2C, 0xA36A3C, 0x5C3A22) : Palette(0x3A1C2C, 0x8A4A3A, 0x2A1420)
+        case .delta: return sea ? Palette(0x5C5B42, 0xB7B497, 0x7A7858) : Palette(0x0F2A2A, 0x1F4B49, 0x18393A)
+        case .highlands: return mission.storm ? Palette(0x24402A, 0x3F5A3A, 0x1C2A20) : Palette(0x4F8A3A, 0x7AA850, 0x3F6A2C)
+        case .coast: return sea ? Palette(0x0A1A30, 0x3F6A94, 0x1F4064) : Palette(0xC99A5C, 0xE6C68A, 0xA87A44)
+        }
+    }
+
+    private static func weather(for mission: CampaignMission) -> Weather {
+        if mission.storm { return mission.environment == .desert ? .sandstorm : .storm }
+        switch mission.environment {
+        case .desert: return .sandstorm
+        case .paddy, .delta: return mission.night ? .fireflies : .clear
+        default: return .clear
+        }
+    }
+
+    private static func foreground(for mission: CampaignMission) -> (foliage: Foliage, sprite: String?) {
+        guard mission.terrain == .land else { return (.none, nil) }
+        switch mission.environment {
+        case .desert, .beach, .city: return (.none, nil)
+        case .river, .village: return (.trees, "campaign_palms")
+        case .paddy, .coast: return (.trees, "campaign_palms")
+        case .temple, .delta, .highlands: return (.trees, "scenery_\(mission.environment.rawValue)")
+        }
+    }
+
+    static let all: [LevelTheme] = CampaignMission.all.enumerated().map { index, mission in
+        let palette = palette(for: mission)
+        let foreground = foreground(for: mission)
         return LevelTheme(
             name: mission.title,
             skyTop: CampaignStyle.ink, skyMid: CampaignStyle.olive, skyHorizon: CampaignStyle.paper,
             farMountain: CampaignStyle.olive, nearMountain: CampaignStyle.ink,
-            ground: ground,
-            groundDetail: sea ? UIColor(red: 0.36, green: 0.47, blue: 0.44, alpha: 1)
-                : sand ? UIColor(red: 0.65, green: 0.53, blue: 0.36, alpha: 1)
-                : urban ? UIColor(red: 0.34, green: 0.32, blue: 0.29, alpha: 1)
-                : UIColor(red: 0.24, green: 0.27, blue: 0.15, alpha: 1),
-            dirt: sand ? UIColor(red: 0.61, green: 0.48, blue: 0.31, alpha: 1)
-                : urban ? UIColor(red: 0.38, green: 0.35, blue: 0.30, alpha: 1)
-                : UIColor(red: 0.31, green: 0.27, blue: 0.17, alpha: 1),
+            ground: palette.ground, groundDetail: palette.detail, dirt: palette.dirt,
             cloudColor: .gray, hasStars: mission.night, celestial: .none, celestialColor: .clear,
-            celestialPosition: .zero, foliage: sand || urban ? .none : .trees, foliageColor: CampaignStyle.olive,
+            celestialPosition: .zero, foliage: foreground.foliage, foliageColor: CampaignStyle.olive,
             terrain: mission.terrain,
-            weather: mission.environment == .desert ? .sandstorm : (mission.storm ? .storm : .clear),
-            heavyShips: index == 9, environment: mission.environment,
+            weather: weather(for: mission),
+            // Each chapter's finale fields warships alongside the gunboats.
+            heavyShips: mission.terrain == .sea && (index + 1) % CampaignMission.chapterLength == 0,
+            environment: mission.environment,
             artwork: mission.artwork,
-            tint: .white, tintAmount: 0)
+            tint: .white, tintAmount: 0,
+            enemies: mission.enemies, foregroundSprite: foreground.sprite)
     }
-    static let levelOrder = Array(0..<10)
+    static let levelOrder = Array(all.indices)
     static func theme(for level: Int) -> LevelTheme { all[max(0, min(all.count - 1, level - 1))] }
 
 }
@@ -138,6 +180,8 @@ class BackgroundNode: SKNode {
             startLightning()
         } else if theme.weather == .sandstorm {
             buildDust()
+        } else if theme.weather == .fireflies {
+            buildDrift(name: "fireflies", color: UIColor(red: 0.9, green: 1, blue: 0.55, alpha: 1), birthRate: 5, lifetime: 8, fallSpeed: -8, wind: 14, scale: 0.9, alpha: 0.9, additive: true, lowBand: true)
         }
 
         update(cameraX: sceneSize.width / 2)
@@ -165,22 +209,38 @@ class BackgroundNode: SKNode {
         }
         let foliage = makeLayer(factor: 0.48, zPosition: -55)
         foliage.name = "foregroundFoliage"
-        let spacing: CGFloat = theme.environment == .village ? 600 : 280
-        let treeCount = theme.terrain == .sea || theme.foliage == .none ? 0 : Int(layerWidth(for: 0.48) / spacing)
+        let sparse = theme.environment == .village || theme.environment == .temple || theme.environment == .paddy || theme.environment == .coast
+        let spacing: CGFloat = sparse ? 600 : (theme.environment == .river ? 280 : 400)
+        let sprite = theme.foregroundSprite
+        let treeCount = theme.terrain == .sea || sprite == nil ? 0 : Int(layerWidth(for: 0.48) / spacing)
+        let foregroundTexture = SKTexture(imageNamed: sprite ?? "campaign_palms")
         for i in 0..<treeCount {
-            let tree = SKSpriteNode(imageNamed: "campaign_palms")
-            let height = CGFloat.random(in: theme.environment == .village ? 90...145 : 145...260, using: &rng)
+            let tree = SKSpriteNode(texture: foregroundTexture)
+            let height = CGFloat.random(in: theme.environment == .village ? 90...145 : (theme.environment == .temple ? 120...190 : 145...260), using: &rng)
             tree.size = CGSize(width: height * 0.67, height: height)
             tree.anchorPoint = CGPoint(x: 0.5, y: 0)
             tree.position = CGPoint(x: CGFloat(i) * spacing + CGFloat.random(in: 0...120, using: &rng), y: GameConfig.groundLevel - 12)
             tree.color = theme.tint; tree.colorBlendFactor = max(0.12, theme.tintAmount)
+            if sprite != "campaign_palms" || theme.environment == .paddy {
+                // Painted for daylight: sink them into night, dusk and storm scenes.
+                if theme.artwork.hasSuffix("temple_2") {
+                    tree.color = UIColor(red: 0.12, green: 0.06, blue: 0.10, alpha: 1); tree.colorBlendFactor = 0.7
+                } else if theme.hasStars {
+                    tree.color = UIColor(red: 0.02, green: 0.07, blue: 0.11, alpha: 1); tree.colorBlendFactor = 0.62
+                } else if theme.weather == .storm {
+                    tree.color = UIColor(red: 0.05, green: 0.08, blue: 0.07, alpha: 1); tree.colorBlendFactor = 0.5
+                }
+            }
             if theme.terrain == .sea { tree.alpha = 0.45; tree.setScale(0.65) }
             foliage.addChild(tree)
         }
         // Low drifting mist adds motion without obscuring the flight corridor.
-        let haze = theme.environment == .desert
-            ? UIColor(red: 0.72, green: 0.48, blue: 0.25, alpha: 0.12)
-            : UIColor(white: 0.7, alpha: 0.09)
+        let haze: UIColor
+        switch theme.environment {
+        case .desert: haze = UIColor(red: 0.72, green: 0.48, blue: 0.25, alpha: 0.12)
+        case .delta, .highlands, .paddy: haze = UIColor(red: 0.8, green: 0.88, blue: 0.78, alpha: 0.2)
+        default: haze = UIColor(white: 0.7, alpha: 0.09)
+        }
         let mist = SKSpriteNode(texture: Self.gradientTexture(colors: [.clear, haze, .clear], locations: [0, 0.5, 1], height: 64), size: CGSize(width: sceneSize.width, height: 240))
         mist.position = CGPoint(x: 0, y: -sceneSize.height / 2 + 245); mist.zPosition = -40
         addChild(mist)
@@ -491,6 +551,42 @@ class BackgroundNode: SKNode {
         dust.advanceSimulationTime(2.5)
         addChild(dust)
     }
+
+    /// Slow drifting particles (fireflies): one emitter each.
+    private func buildDrift(name: String, color: UIColor, birthRate: CGFloat, lifetime: CGFloat, fallSpeed: CGFloat,
+                            wind: CGFloat, scale: CGFloat, alpha: CGFloat, additive: Bool = false, lowBand: Bool = false) {
+        let drift = SKEmitterNode()
+        drift.name = name
+        drift.zPosition = -41
+        drift.particleTexture = Self.flakeTexture
+        drift.particleBirthRate = birthRate
+        drift.particleLifetime = lifetime
+        drift.particleLifetimeRange = lifetime * 0.3
+        let rising = fallSpeed < 0
+        if lowBand {
+            drift.position = CGPoint(x: 0, y: -sceneSize.height * 0.18)
+            drift.particlePositionRange = CGVector(dx: sceneSize.width, dy: sceneSize.height * 0.4)
+        } else {
+            drift.position = CGPoint(x: 0, y: rising ? -sceneSize.height / 2 + GameConfig.groundLevel : sceneSize.height / 2 + 20)
+            drift.particlePositionRange = CGVector(dx: sceneSize.width + 400, dy: 0)
+        }
+        drift.emissionAngle = atan2(-fallSpeed, wind)
+        drift.emissionAngleRange = 0.5
+        drift.particleSpeed = hypot(fallSpeed, wind)
+        drift.particleSpeedRange = drift.particleSpeed * 0.4
+        drift.particleScale = scale
+        drift.particleScaleRange = scale * 0.6
+        drift.particleColor = color
+        drift.particleColorBlendFactor = 1
+        drift.particleAlpha = alpha
+        drift.particleAlphaRange = alpha * 0.4
+        drift.particleAlphaSpeed = -alpha / lifetime * 0.7
+        if additive { drift.particleBlendMode = .add }
+        drift.advanceSimulationTime(TimeInterval(lifetime))
+        addChild(drift)
+    }
+
+    private static let flakeTexture: SKTexture = radialGlowTexture(color: .white, diameter: 12)
 
     /// A single particle batch replaces 140 independently animated rain nodes.
     private func buildRain(rng: inout SeededGenerator) {

@@ -47,7 +47,7 @@ final class CampaignTests: XCTestCase {
     }
 
     func testCrowdedMissionsStayWithinRenderingBudget() {
-        for level in [1, 10] {
+        for level in [1, 10, 19, 20] {
             let scene = game(level)
             testView.isPaused = true
             for camp in scene.barracksArray {
@@ -106,7 +106,7 @@ final class CampaignTests: XCTestCase {
             XCTAssertEqual(scene.totalHostages, 64)
             XCTAssertEqual(scene.theme.name, CampaignMission.mission(level).title)
             XCTAssertNotNil(scene.helicopter.physicsBody)
-            XCTAssertEqual(scene.boss?.encounter.level, level.isMultiple(of: 5) ? level : nil)
+            XCTAssertEqual(scene.boss?.encounter.level, [5, 10].contains(level) ? level : nil)
             XCTAssertNotNil(UIImage(named: scene.theme.artwork))
             if scene.isSeaLevel {
                 for camp in scene.barracksArray { XCTAssertTrue(scene.landSurfaces.contains { $0.contains(camp.position.x) }) }
@@ -115,8 +115,8 @@ final class CampaignTests: XCTestCase {
         }
     }
 
-    func testTenUniqueBackgroundsHaveTwoOfEachEnvironment() throws {
-        XCTAssertEqual(Set(CampaignMission.all.map(\.artwork)).count, 10)
+    func testUniqueBackgroundsHaveTwoOfEachEnvironment() throws {
+        XCTAssertEqual(Set(CampaignMission.all.map(\.artwork)).count, GameConfig.totalLevels)
         for environment in CampaignMission.Environment.allCases {
             let pair = CampaignMission.all.filter { $0.environment == environment }
             XCTAssertEqual(pair.count, 2)
@@ -149,6 +149,13 @@ final class CampaignTests: XCTestCase {
             if theme.environment == .desert {
                 XCTAssertNotNil(background.childNode(withName: "sandstorm"))
                 XCTAssertNil(background.childNode(withName: "rain"))
+            }
+            if theme.hasStars && (theme.environment == .paddy || theme.environment == .delta) {
+                XCTAssertNotNil(background.childNode(withName: "fireflies"))
+            }
+            if let sprite = theme.foregroundSprite {
+                XCTAssertNotNil(UIImage(named: sprite), sprite)
+                XCTAssertFalse(background.childNode(withName: "foregroundFoliage")?.children.isEmpty ?? true)
             }
             background.update(cameraX: GameConfig.worldWidth - GameConfig.sceneSize.width / 2)
             XCTAssertTrue(tiles.allSatisfy { $0.position.x.isFinite })
@@ -307,14 +314,28 @@ final class CampaignTests: XCTestCase {
         }
     }
     func testFinalMissionPresentsCampaignEpilogue() async {
-        let scene = game(10)
+        let scene = game(GameConfig.totalLevels)
         scene.totalRescued = 64; scene.carriedRescued = 500
-        for _ in 0..<15 { scene.damageBoss(byBomb: true) }
         scene.endGame(won: true)
         await wait(5)
         let result = testView.scene as? GameOverScene
         XCTAssertTrue(result?.won == true); XCTAssertEqual(result?.rescued, 564)
-        XCTAssertEqual(result?.level, 10)
+        XCTAssertEqual(result?.level, GameConfig.totalLevels)
+    }
+
+    func testRiverFinaleLeadsIntoNorthPassage() async {
+        let scene = game(10)
+        scene.totalRescued = 64
+        for _ in 0..<15 { scene.damageBoss(byBomb: true) }
+        scene.endGame(won: true)
+        await wait(5)
+        XCTAssertTrue(testView.scene is MissionBriefingScene, "Mission 10 now hands off to mission 11")
+        (testView.scene as? MissionBriefingScene)?.menuSelect()
+        await wait(1.1)
+        let next = testView.scene as? GameScene
+        XCTAssertEqual(next?.level, 11)
+        XCTAssertEqual(next?.theme.environment, .paddy)
+        XCTAssertNil(next?.boss)
     }
     func testAllGeneratedAssetsResolve() {
         for asset in ["campaign_hero", "campaign_jungle", "campaign_river", "campaign_outpost", "campaign_palms", "campaign_helicopter", "campaign_brand", "campaign_base", "campaign_shelf", "campaign_jet", "campaign_carrier", "campaign_boat", "campaign_blast", "campaign_jeep", "campaign_jeep_crew"] {
@@ -444,7 +465,8 @@ final class CampaignTests: XCTestCase {
         XCTAssertEqual(MusicTrack.catalog.count, GameConfig.totalLevels)
         XCTAssertEqual(Set(MusicTrack.catalog.map(\.file)).count, GameConfig.totalLevels)
         XCTAssertEqual(MusicTrack.catalog.first?.file, "all-along-the-watchtower-8bit")
-        XCTAssertEqual(MusicTrack.catalog.last?.file, "take-on-me-8bit")
+        XCTAssertEqual(MusicTrack.catalog[9].file, "take-on-me-8bit")
+        XCTAssertEqual(MusicTrack.catalog.last?.file, "take-my-breath-away-8bit")
         for (index, track) in MusicTrack.catalog.enumerated() {
             XCTAssertEqual(track.unlockLevel, index + 1)
             let url = try XCTUnwrap(Bundle.main.url(forResource: track.file, withExtension: "mp3"))
@@ -478,21 +500,21 @@ final class CampaignTests: XCTestCase {
             store.recordMissionComplete(level: level, score: 100, rescued: 16)
             XCTAssertEqual(music.availableTracks.count, level + 1)
         }
-        XCTAssertTrue(music.selectTrack(at: 9))
+        XCTAssertTrue(music.selectTrack(at: GameConfig.totalLevels - 1))
         for index in 0..<GameConfig.totalLevels {
             music.advanceTrack(); XCTAssertEqual(music.currentIndex, index)
         }
         let saved = try XCTUnwrap(UserDefaults.standard.data(forKey: "pilotProfiles"))
         let reloaded = try JSONDecoder().decode([PilotProfile].self, from: saved)
-        XCTAssertEqual(reloaded.first(where: { $0.id == veteran.id })?.highestUnlockedLevel, 10)
+        XCTAssertEqual(reloaded.first(where: { $0.id == veteran.id })?.highestUnlockedLevel, GameConfig.totalLevels)
         rookie = store.createProfile(name: "NEW RECORD TEST", avatar: "🪖")
         XCTAssertEqual(music.availableTracks.count, 1)
         XCTAssertEqual(music.currentIndex, 0)
         XCTAssertFalse(music.selectTrack(at: 9))
         store.select(veteran)
-        XCTAssertEqual(music.availableTracks.count, 10)
+        XCTAssertEqual(music.availableTracks.count, GameConfig.totalLevels)
         store.recordMissionComplete(level: 1, score: 100, rescued: 16)
-        XCTAssertEqual(music.availableTracks.count, 10, "Replays never remove or duplicate earned records")
+        XCTAssertEqual(music.availableTracks.count, GameConfig.totalLevels, "Replays never remove or duplicate earned records")
     }
 
     func testMusicRemainsPausedAcrossMissionChanges() async {
@@ -585,15 +607,20 @@ final class CampaignTests: XCTestCase {
                 scene.lastJetSpawnTime = time
                 scene.update(time)
             }
+            let mix = scene.theme.enemies
+            let jeepCap = mix.jeeps ?? level
+            if level <= 10 { XCTAssertEqual(mix, EnemyMix(), "River missions keep the classic jeep rule") }
             for _ in 0..<(level + 5) { tickSpawn() }
-            XCTAssertEqual(scene.tanks.filter { $0.parent != nil && $0.health > 0 }.count, level)
-            let removed = try XCTUnwrap(scene.tanks.first)
+            func jeeps() -> Int { scene.tanks.filter { $0.parent != nil && $0.health > 0 && $0.unit == .jeep }.count }
+            XCTAssertEqual(jeeps(), jeepCap)
+            XCTAssertEqual(scene.tanks.filter { $0.parent != nil && $0.health > 0 }.count,
+                           jeepCap + mix.flakGuns + mix.missileTrucks)
+            let removed = try XCTUnwrap(scene.tanks.first { $0.unit == .jeep })
             for _ in 0..<GameConfig.tankHealth { scene.damageEnemyVehicle(removed, byBomb: false) }
             let wreckPosition = removed.position
             tickSpawn()
             XCTAssertEqual(removed.position, wreckPosition, "Destroyed jeeps stop patrolling while fading out")
-            XCTAssertEqual(scene.tanks.filter { $0.parent != nil && $0.health > 0 }.count, level,
-                           "A replacement may spawn, but must stay within the active cap")
+            XCTAssertEqual(jeeps(), jeepCap, "A replacement may spawn, but must stay within the active cap")
         }
     }
 
@@ -656,7 +683,7 @@ final class CampaignTests: XCTestCase {
     }
 
     func testBriefingTextStaysInsidePanels() {
-        for level in 1...10 {
+        for level in 1...GameConfig.totalLevels {
             let scene = MissionBriefingScene(size: GameConfig.sceneSize, level: level, previousRescued: 48)
             testView.presentScene(scene)
             for label in scene.children.compactMap({ $0 as? SKLabelNode }) {
@@ -666,5 +693,225 @@ final class CampaignTests: XCTestCase {
                 XCTAssertLessThanOrEqual(label.frame.maxY, 1080)
             }
         }
+    }
+
+    // MARK: - Mekong Crossing
+
+    func testNorthPassageIntroducesOneNewThreatAtATime() {
+        let north = Array(CampaignMission.all[10...])
+        XCTAssertEqual(north.count, 10)
+        XCTAssertEqual(north.prefix(4).map(\.newThreat), ["ATTACK DRONES", "FLAK GUNS", "HEAVY BOMBERS", "MISSILE TRUCKS"])
+        XCTAssertEqual(north[0].enemies.flakGuns + north[0].enemies.bombers + north[0].enemies.missileTrucks, 0)
+        XCTAssertEqual(north[1].enemies.bombers + north[1].enemies.missileTrucks, 0)
+        XCTAssertEqual(north[2].enemies.missileTrucks, 0)
+        XCTAssertTrue(north.allSatisfy { $0.enemies.drones > 0 })
+        XCTAssertEqual(north.filter { $0.terrain == .sea }.map(\.title), ["STILT VILLAGE", "BAY OF LANTERNS"])
+        XCTAssertTrue(LevelTheme.theme(for: 20).heavyShips)
+        XCTAssertFalse(LevelTheme.theme(for: 15).heavyShips)
+        XCTAssertTrue(LevelTheme.theme(for: 10).heavyShips)
+    }
+
+    func testAirSpawnsFieldEveryAircraftTypeWithinCaps() {
+        let scene = game(19)
+        testView.isPaused = true
+        scene.helicopter.position = CGPoint(x: 5000, y: 600)
+        scene.helicopter.isInvulnerable = true
+        let mix = scene.theme.enemies
+        var time = 100.0
+        for _ in 0..<12 {
+            time += 30
+            scene.lastTankSpawnTime = time; scene.lastJetSpawnTime = time - 30
+            scene.update(time)
+            // Park each arrival so slow or fast aircraft never leave the world mid-test.
+            scene.jets.forEach { $0.flySpeed = 0 }
+        }
+        let drones = scene.jets.filter { $0 is Drone }.count
+        let bombers = scene.jets.filter { $0 is Bomber }.count
+        XCTAssertEqual(drones, mix.drones)
+        XCTAssertEqual(bombers, mix.bombers)
+        XCTAssertEqual(scene.jets.count - drones - bombers, mix.jets)
+        XCTAssertTrue(scene.jets.filter { $0 is Drone }.allSatisfy {
+            $0.position.x > GameConfig.baseX + GameConfig.baseAirDefenseRadius
+        }, "Drones never appear inside the base's air defence umbrella")
+    }
+
+    func testDroneHoldsStationBesideHelicopterAndDiesToOneHit() {
+        let drone = Drone(at: CGPoint(x: 5200, y: 700))
+        let target = CGPoint(x: 4000, y: 500)
+        drone.targetPosition = target
+        var shots = 0
+        for _ in 0..<600 {
+            drone.update(deltaTime: 1.0 / 60)
+            shots += drone.attack(target: target).count
+        }
+        XCTAssertEqual(drone.position.x, target.x + GameConfig.droneStandoff, accuracy: 5)
+        XCTAssertEqual(drone.position.y, target.y, accuracy: 90, "It sits level with the chopper so forward guns can reach it")
+        // In range after about 2.5 s, then one aimed shot every 1.7 s for the rest of the ten seconds.
+        XCTAssertEqual(shots, 5)
+        let landed = CGPoint(x: target.x, y: GameConfig.groundLevel + 25)
+        drone.targetPosition = landed
+        var groundShots = 0
+        for _ in 0..<600 {
+            drone.update(deltaTime: 1.0 / 60)
+            groundShots += drone.attack(target: landed).count
+        }
+        XCTAssertEqual(groundShots, 0, "A landed chopper cannot shoot back, so drones hold fire")
+        XCTAssertGreaterThan(drone.position.y, GameConfig.groundLevel + 150, "Drones stay clear of survivors on the ground")
+        XCTAssertTrue(drone.takeDamage())
+        drone.update(deltaTime: 1)
+        XCTAssertTrue(drone.attack(target: target).isEmpty)
+    }
+
+    func testBomberTakesFourHitsAndOnlyBombsWhatIsBeneathIt() {
+        let bomber = Bomber(flyingRight: true, atY: 800)
+        bomber.position.x = 3000; bomber.flySpeed = 0
+        XCTAssertTrue(bomber.attack(target: CGPoint(x: 4000, y: 400)).isEmpty, "Nothing below it")
+        XCTAssertTrue(bomber.attack(target: CGPoint(x: 3000, y: 880)).isEmpty, "Never bombs upward")
+        var bombs: [Bullet] = []
+        for _ in 0..<120 {
+            bomber.update(deltaTime: 1.0 / 60)
+            bombs += bomber.attack(target: CGPoint(x: 3100, y: 400))
+        }
+        XCTAssertEqual(bombs.count, 4, "One bomb every half second")
+        XCTAssertTrue(bombs.allSatisfy { ($0.physicsBody?.velocity.dy ?? 0) < 0 })
+        for _ in 0..<(GameConfig.bomberHealth - 1) { XCTAssertFalse(bomber.takeDamage()) }
+        XCTAssertTrue(bomber.takeDamage())
+        XCTAssertFalse(bomber.takeDamage())
+    }
+
+    func testFlakHoldsFireOnLowHelicopterAndShellsBurstIntoFragments() throws {
+        let scene = game(12)
+        testView.isPaused = true
+        let gun = FlakGun(at: 3000)
+        scene.worldNode.addChild(gun)
+        let high = CGPoint(x: 3300, y: 650)
+        for _ in 0..<120 { gun.update(deltaTime: 1.0 / 60, helicopterPosition: high) }
+        XCTAssertEqual(gun.position.x, 3000, "Emplacements never move")
+        XCTAssertNil(gun.fire(at: 10, toward: CGPoint(x: 3300, y: GameConfig.groundLevel + 40)), "A landing chopper is safe")
+        XCTAssertNil(gun.fire(at: 10, toward: CGPoint(x: 3000 + GameConfig.flakRange + 200, y: 650)), "Out of range")
+        let shell = try XCTUnwrap(gun.fire(at: 10, toward: high) as? FlakShell)
+        XCTAssertNil(gun.fire(at: 11, toward: high), "Reloading")
+        XCTAssertEqual(shell.fuse, Double(hypot(high.x - shell.position.x, high.y - shell.position.y) / GameConfig.flakShellSpeed), accuracy: 0.05)
+        scene.worldNode.addChild(shell)
+        let fragments = shell.burst()
+        XCTAssertEqual(fragments.count, GameConfig.flakFragments)
+        XCTAssertNil(shell.parent)
+        XCTAssertTrue(fragments.allSatisfy { $0.owner == .enemy && $0.parent === scene.worldNode })
+        let headings = Set(fragments.map { Int((atan2($0.physicsBody!.velocity.dy, $0.physicsBody!.velocity.dx) * 100).rounded()) })
+        XCTAssertEqual(headings.count, GameConfig.flakFragments, "Fragments spread in a ring")
+        for _ in 0..<(GameConfig.flakHealth - 1) { XCTAssertFalse(gun.takeDamage()) }
+        XCTAssertTrue(gun.takeDamage())
+    }
+
+    func testHomingMissileTurnsTowardTargetAtLimitedRate() throws {
+        let truck = MissileTruck(at: 3000)
+        truck.movingRight = false
+        let target = CGPoint(x: 3500, y: 600)
+        for _ in 0..<180 { truck.aim(at: target) }
+        XCTAssertNil(truck.fire(at: 10, toward: CGPoint(x: 3500, y: GameConfig.groundLevel + 30)))
+        let missile = try XCTUnwrap(truck.fire(at: 10, toward: target) as? HomingMissile)
+        XCTAssertNil(truck.fire(at: 12, toward: target), "One rocket per reload")
+        let launch = try XCTUnwrap(missile.physicsBody?.velocity)
+        XCTAssertGreaterThan(launch.dx, 0); XCTAssertGreaterThan(launch.dy, 0)
+        XCTAssertGreaterThan(missile.position.x, truck.position.x, "Leaves from the rack, on the side it aims")
+
+        // Target directly behind: the rocket swings round, but no faster than its turn rate.
+        missile.targetProvider = { CGPoint(x: missile.position.x - 800, y: missile.position.y) }
+        let before = atan2(launch.dy, launch.dx)
+        missile.steer(deltaTime: 0.1)
+        let after = atan2(missile.physicsBody!.velocity.dy, missile.physicsBody!.velocity.dx)
+        XCTAssertEqual(abs(after - before), GameConfig.homingMissileTurnRate * 0.1, accuracy: 0.001)
+        for _ in 0..<100 { missile.steer(deltaTime: 0.05) }
+        XCTAssertLessThan(missile.physicsBody!.velocity.dx, -GameConfig.homingMissileSpeed * 0.99)
+        XCTAssertEqual(hypot(missile.physicsBody!.velocity.dx, missile.physicsBody!.velocity.dy), GameConfig.homingMissileSpeed, accuracy: 0.5)
+        XCTAssertLessThan(GameConfig.homingMissileSpeed, GameConfig.helicopterSpeed, "Flying away always outruns it")
+        missile.targetProvider = { nil }
+        let straight = missile.physicsBody!.velocity
+        missile.steer(deltaTime: 0.1)
+        XCTAssertEqual(missile.physicsBody!.velocity.dx, straight.dx, accuracy: 0.01)
+    }
+
+    func testNewGroundUnitsScoreButAreNotJeepKills() {
+        let scene = game(14)
+        testView.isPaused = true
+        let gun = FlakGun(at: 3000), truck = MissileTruck(at: 3600)
+        for unit in [gun, truck] as [Tank] { scene.worldNode.addChild(unit); scene.tanks.append(unit) }
+        for _ in 0..<GameConfig.flakHealth { scene.damageEnemyVehicle(gun, byBomb: false) }
+        for _ in 0..<GameConfig.missileTruckHealth { scene.damageEnemyVehicle(truck, byBomb: false) }
+        XCTAssertEqual(scene.score, GameConfig.scorePerTankKill * 2)
+        XCTAssertEqual(scene.jeepsDestroyed, 0)
+        XCTAssertEqual(gun.physicsBody?.categoryBitMask, PhysicsCategory.none)
+    }
+
+    func testMissionBoardAndCollectionPageBetweenChapters() async throws {
+        let store = ProfileStore.shared
+        let original = store.current
+        var pilot = store.createProfile(name: "CHAPTER TEST", avatar: "🚁")
+        pilot.completedLevels = Set(1...12); store.replace(pilot)
+        defer { store.delete(pilot); if let original { store.select(original) } }
+        let board = LevelSelectScene(size: GameConfig.sceneSize)
+        testView.presentScene(board)
+        func visibleCards() -> [String] {
+            board.children.filter { !$0.isHidden }.flatMap { $0.children }.compactMap { ($0 as? SKLabelNode)?.text }.filter { $0.hasPrefix("SORTIE") }
+        }
+        let chapter = try XCTUnwrap(board.childNode(withName: "chapterLabel") as? SKLabelNode)
+        XCTAssertTrue(chapter.text?.contains("MEKONG CROSSING") == true, "Opens on the page holding the next sortie (13)")
+        XCTAssertEqual(visibleCards().count, 10)
+        XCTAssertTrue(visibleCards().contains("SORTIE 13")); XCTAssertFalse(visibleCards().contains("SORTIE 03"))
+        board.menuNavigate(.left); board.menuNavigate(.left); board.menuNavigate(.left)
+        XCTAssertTrue(chapter.text?.contains("RIVER OF HOPE") == true, "Moving left past the first column turns back a chapter")
+        XCTAssertTrue(visibleCards().contains("SORTIE 05")); XCTAssertFalse(visibleCards().contains("SORTIE 13"))
+        board.menuNavigate(.right)
+        XCTAssertTrue(chapter.text?.contains("MEKONG CROSSING") == true)
+        board.menuNavigate(.down); board.menuNavigate(.down); board.menuSelect()
+        await wait(0.6)
+        let collection = try XCTUnwrap(testView.scene as? MusicCollectionScene)
+        XCTAssertEqual(collection.children.filter { $0.name?.hasPrefix("musicTrack") == true }.count, GameConfig.totalLevels)
+        func shown() -> [String] { collection.children.filter { $0.name?.hasPrefix("musicTrack") == true && !$0.isHidden }.compactMap(\.name) }
+        XCTAssertEqual(shown().count, 10)
+        while collection.selectedIndex % 5 < 4 { collection.menuNavigate(.right) }
+        let wasFirstPage = collection.selectedIndex < 10
+        collection.menuNavigate(wasFirstPage ? .right : .left)
+        if !wasFirstPage { XCTAssertEqual(collection.selectedIndex, 3) } else { XCTAssertEqual(collection.selectedIndex, 10) }
+        XCTAssertEqual(shown().count, 10)
+        collection.menuNavigate(wasFirstPage ? .left : .right)
+        let thirteenth = collection.childNode(withName: "musicTrack12/trackTitle") as? SKLabelNode
+        XCTAssertEqual(thirteenth?.text, "Money for Nothing")
+        XCTAssertEqual((collection.childNode(withName: "musicTrack13/trackTitle") as? SKLabelNode)?.text, "UNREVEALED")
+    }
+
+    func testPilotNamedAKUnlocksEverythingAndCannotBeShotDown() throws {
+        let store = ProfileStore.shared
+        let original = store.current
+        let music = MusicManager.shared
+        let regular = store.createProfile(name: "AKIRA", avatar: "🚁")
+        XCTAssertFalse(regular.isCheatPilot)
+        XCTAssertEqual(regular.highestUnlockedLevel, 1)
+        let cheat = store.createProfile(name: " Ak ", avatar: "🚁")
+        defer { store.delete(cheat); store.delete(regular); if let original { store.select(original) } }
+        XCTAssertTrue(cheat.isCheatPilot, "The name matches whatever its case or padding")
+        XCTAssertTrue(cheat.isUnlocked(GameConfig.totalLevels))
+        music.synchronizeProgress()
+        XCTAssertEqual(music.availableTracks.count, GameConfig.totalLevels)
+
+        let scene = game(15)
+        testView.isPaused = true
+        XCTAssertTrue(scene.godMode)
+        for _ in 0..<10 {
+            let shot = Bullet(owner: .enemy, direction: CGVector(dx: 1, dy: 0), speed: 300)
+            scene.worldNode.addChild(shot)
+            scene.handleEnemyBulletHitHelicopter(bullet: shot)
+            XCTAssertNil(shot.parent, "The round is still absorbed")
+        }
+        XCTAssertEqual(scene.helicopter.health, scene.helicopter.maxHealth)
+        XCTAssertEqual(scene.lives, GameConfig.playerLives)
+        scene.helicopter.state = .flying
+        scene.helicopter.position = CGPoint(x: 1600, y: GameConfig.groundLevel + 10)   // open water
+        scene.update(100); scene.update(100.02)
+        XCTAssertEqual(scene.lives, GameConfig.playerLives, "No ditching either")
+        XCTAssertNotEqual(scene.helicopter.state, .destroyed)
+
+        store.select(regular)
+        XCTAssertFalse(game(1).godMode)
     }
 }

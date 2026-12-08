@@ -14,6 +14,12 @@ class LevelSelectScene: SKScene, MenuNavigable {
     private var musicSelected = false
     private var musicHighlight: SKShapeNode!
 
+    /// One campaign chapter (ten sorties) is shown at a time.
+    private let pageSize = CampaignMission.chapterLength
+    private var page: Int { CampaignMission.chapter(for: selectedLevel) }
+    private var pageCount: Int { CampaignMission.chapter(for: GameConfig.totalLevels) + 1 }
+    private var chapterLabel: SKLabelNode!
+
     private let cardSize = CGSize(width: 320, height: 190)
     private let cardGap: CGFloat = 26
 
@@ -35,16 +41,19 @@ class LevelSelectScene: SKScene, MenuNavigable {
         addChild(MenuStyle.backdrop(theme: LevelTheme.theme(for: selectedLevel), sceneSize: size, seed: 33))
         buildHeader()
         buildGrid()
-        addChild(CampaignStyle.text("RIVER OF HOPE  /  RESCUE CORRIDOR", x: 96, y: 260, size: 24, color: MenuStyle.gold))
+        chapterLabel = CampaignStyle.text("", x: 96, y: 260, size: 24, color: MenuStyle.gold)
+        chapterLabel.name = "chapterLabel"
+        addChild(chapterLabel)
+        updateHighlight()
         addChild(CampaignStyle.text("Open the camps. Lift the survivors. Bring them home.", x: 96, y: 210, size: 26, font: MenuStyle.bodyFont))
-        let musicButton = CampaignStyle.button("MUSIC COLLECTION  ·  \(MusicManager.shared.availableTracks.count) / 10", width: 620)
+        let musicButton = CampaignStyle.button("MUSIC COLLECTION  ·  \(MusicManager.shared.availableTracks.count) / \(MusicManager.shared.tracks.count)", width: 620)
         musicButton.name = "musicCollectionButton"
         musicButton.position = CGPoint(x: 1480, y: 230); addChild(musicButton)
         musicHighlight = SKShapeNode(rectOf: CGSize(width: 640, height: 96), cornerRadius: 7)
         musicHighlight.fillColor = .clear; musicHighlight.strokeColor = .white; musicHighlight.lineWidth = 3
         musicHighlight.position = musicButton.position; musicHighlight.isHidden = true; addChild(musicHighlight)
 
-        let footer = MenuStyle.label("SWIPE / STICK: CHOOSE   ·   DOWN: MUSIC COLLECTION   ·   CLICK / A: OPEN   ·   MENU / B: PILOTS",
+        let footer = MenuStyle.label("SWIPE / STICK: CHOOSE   ·   LEFT / RIGHT PAST THE EDGE: CHAPTER   ·   DOWN: MUSIC   ·   CLICK / A: OPEN   ·   MENU / B: PILOTS",
                                      font: MenuStyle.monoFont, size: 24, color: MenuStyle.dim)
         footer.position = CGPoint(x: size.width / 2, y: 60)
         addChild(footer)
@@ -93,7 +102,7 @@ class LevelSelectScene: SKScene, MenuNavigable {
     // MARK: - Grid
 
     private func buildGrid() {
-        let rows = Int(ceil(Double(GameConfig.totalLevels) / Double(columns)))
+        let rows = Int(ceil(Double(pageSize) / Double(columns)))
         let gridWidth = CGFloat(columns) * cardSize.width + CGFloat(columns - 1) * cardGap
         let gridHeight = CGFloat(rows) * cardSize.height + CGFloat(rows - 1) * cardGap
         let originX = (size.width - gridWidth) / 2 + cardSize.width / 2
@@ -111,7 +120,7 @@ class LevelSelectScene: SKScene, MenuNavigable {
         addChild(highlight)
 
         for level in 1...GameConfig.totalLevels {
-            let index = level - 1
+            let index = (level - 1) % pageSize
             let column = index % columns
             let row = index / columns
             let card = buildCard(level: level)
@@ -184,6 +193,11 @@ class LevelSelectScene: SKScene, MenuNavigable {
         if let card = cards[selectedLevel] {
             highlight.position = card.position
         }
+        for (level, card) in cards { card.isHidden = CampaignMission.chapter(for: level) != page }
+        let first = page * pageSize + 1
+        let arrows = pageCount > 1 ? (page == 0 ? "     NEXT CHAPTER ▶" : "     ◀ PREVIOUS CHAPTER") : ""
+        chapterLabel?.text = String(format: "CHAPTER %d  /  %@  /  SORTIES %02d–%02d", page + 1,
+                                    CampaignMission.chapterTitle(page), first, first + pageSize - 1) + arrows
     }
 
     // MARK: - Navigation
@@ -197,16 +211,18 @@ class LevelSelectScene: SKScene, MenuNavigable {
             return
         }
         let index = selectedLevel - 1
-        if direction == .down && index + columns >= GameConfig.totalLevels {
+        let local = index % pageSize
+        if direction == .down && local + columns >= pageSize {
             musicSelected = true
             musicHighlight.isHidden = false; highlight.isHidden = true
             return
         }
         var next = index
         switch direction {
-        case .left: next = index % columns > 0 ? index - 1 : index
-        case .right: next = index % columns < columns - 1 ? index + 1 : index
-        case .up: next = index - columns
+        // Moving past the edge of the grid turns to the neighbouring chapter, keeping the row.
+        case .left: next = local % columns > 0 ? index - 1 : index - pageSize + columns - 1
+        case .right: next = local % columns < columns - 1 ? index + 1 : index + pageSize - columns + 1
+        case .up: next = local >= columns ? index - columns : index
         case .down: next = index + columns
         }
         guard next >= 0, next < GameConfig.totalLevels else { return }

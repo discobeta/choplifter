@@ -107,9 +107,16 @@ struct PilotProfile: Codable, Equatable {
     var rankIndex: Int { NavyRank.index(forMissions: missionsCompleted) }
     var rank: NavyRank { NavyRank.all[rankIndex] }
 
+    /// A pilot enlisted under this name flies with every level and song unlocked and cannot be shot down.
+    static let cheatName = "ak"
+    var isCheatPilot: Bool {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == Self.cheatName
+    }
+
     /// The furthest level the pilot may start: one past their highest completion.
     var highestUnlockedLevel: Int {
-        min(GameConfig.totalLevels, (completedLevels.max() ?? 0) + 1)
+        if isCheatPilot { return GameConfig.totalLevels }
+        return min(GameConfig.totalLevels, (completedLevels.max() ?? 0) + 1)
     }
 
     func isUnlocked(_ level: Int) -> Bool { level <= highestUnlockedLevel }

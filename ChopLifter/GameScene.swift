@@ -29,6 +29,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     var theme: LevelTheme { LevelTheme.theme(for: level) }
     var isSeaLevel: Bool { theme.terrain == .sea }
 
+    /// The cheat pilot takes no damage from enemy fire and cannot ditch in the sea.
+    var godMode: Bool { ProfileStore.shared.current?.isCheatPilot == true }
+
     // MARK: - Sea Level
 
     var islands: [Island] = []
@@ -169,6 +172,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         MusicManager.shared.beginMission(level: level)
 
         showLevelIntro()
+        if godMode {
+            run(.sequence([.wait(forDuration: 4.4), .run { [weak self] in self?.hud.showMessage("GOD MODE", duration: 2.0) }]))
+        }
         run(.sequence([.wait(forDuration: 5), .run { [weak self] in
             guard let self, !self.gameOver else { return }
             self.hud.showRadio(CampaignMission.mission(self.level).radio)
@@ -395,6 +401,12 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         for posX in GameConfig.barracksPositions {
             let island = Island(centerX: posX, width: GameConfig.islandWidth, seed: UInt64(posX))
             if let view { island.prepareArtwork(in: view) }
+            if theme.environment == .coast {
+                // Night bay: sink the bright sand into the moonlight.
+                island.restyle(tint: UIColor(red: 0.05, green: 0.10, blue: 0.20, alpha: 1), amount: 0.55, showPalms: true)
+            } else if theme.environment == .delta {
+                island.restyle(tint: UIColor(red: 0.36, green: 0.33, blue: 0.22, alpha: 1), amount: 0.4, showPalms: true)
+            }
             island.zPosition = 0.55
             worldNode.addChild(island)
             islands.append(island)
@@ -489,7 +501,7 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
                 let overWater = isSeaLevel && !isOverLand(helicopter.position.x)
                 if overWater {
                     // Skids in the water: the chopper goes down. Warn on the way there.
-                    if helicopter.position.y <= GameConfig.groundLevel + 22 {
+                    if helicopter.position.y <= GameConfig.groundLevel + 22 && !godMode {
                         ditchHelicopter()
                     } else if helicopter.position.y < GameConfig.groundLevel + GameConfig.waterWarningHeight {
                         warnLowOverWater(currentTime: currentTime)
@@ -679,6 +691,13 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
             if boss?.isEngaged == true { continue }
 
             if let bullet = tank.fire(at: currentTime, toward: helicopter.position) {
+                if let missile = bullet as? HomingMissile {
+                    missile.targetProvider = { [weak self] in
+                        guard let self, self.helicopter.state != .destroyed else { return nil }
+                        return self.helicopter.position
+                    }
+                    announceThreat("MISSILE LAUNCH · BREAK AWAY")
+                }
                 worldNode.addChild(bullet)
             }
         }
@@ -687,26 +706,20 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     private func updateJets(currentTime: TimeInterval, deltaTime: TimeInterval) {
         for jet in jets {
             guard jet.parent != nil else { continue }
+            jet.targetPosition = helicopter.state != .destroyed ? helicopter.position : nil
             jet.update(deltaTime: deltaTime)
-            if boss?.isEngaged == true { continue }
-
-            // Fire if jet is within horizontal range of helicopter
-            let horizDistance = abs(jet.position.x - helicopter.position.x)
-            let vertDistance = abs(jet.position.y - helicopter.position.y)
-
-            if horizDistance < 600 && vertDistance < 400 {
-                if let bullet = jet.fire(toward: helicopter.position) {
-                    worldNode.addChild(bullet)
-                }
-            }
-
-            // Drop bomb when passing over helicopter
-            if horizDistance < 100 && jet.position.y > helicopter.position.y {
-                if let bomb = jet.dropBomb(atX: helicopter.position.x) {
-                    worldNode.addChild(bomb)
-                }
+            if boss?.isEngaged == true || helicopter.state == .destroyed { continue }
+            for shot in jet.attack(target: helicopter.position) {
+                worldNode.addChild(shot)
             }
         }
+    }
+
+    /// One-line radio warning the first time each new threat shows up in a mission.
+    private var announcedThreats: Set<String> = []
+    private func announceThreat(_ text: String) {
+        guard announcedThreats.insert(text).inserted else { return }
+        hud.showMessage(text, duration: 2.5)
     }
 
     // MARK: - Enemy Spawning
@@ -717,26 +730,99 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         if lastTankSpawnTime == 0 { lastTankSpawnTime = currentTime }
         if lastJetSpawnTime == 0 { lastJetSpawnTime = currentTime }
 
-        // Jeep capacity follows the mission number; sea patrols retain their own difficulty.
+        // Each mission caps its surface units by type; sea patrols keep their own difficulty.
+        let mix = theme.enemies
         let activeTanks = tanks.filter { $0.parent != nil && $0.health > 0 }
-        let vehicleLimit = isSeaLevel ? difficultyManager.maxActiveTanks : difficultyManager.maxActiveJeeps
-        if currentTime - lastTankSpawnTime > difficultyManager.tankSpawnInterval &&
-           activeTanks.count < vehicleLimit {
+        if currentTime - lastTankSpawnTime > difficultyManager.tankSpawnInterval {
             if isSeaLevel {
-                spawnBoat()
+                if activeTanks.count < difficultyManager.maxActiveTanks {
+                    spawnBoat()
+                    lastTankSpawnTime = currentTime
+                }
             } else {
-                spawnTank()
+                func active(_ unit: EnemyUnit) -> Int { activeTanks.filter { $0.unit == unit }.count }
+                var open: [EnemyUnit] = []
+                if active(.jeep) < (mix.jeeps ?? difficultyManager.maxActiveJeeps) { open.append(.jeep) }
+                if active(.flakGun) < mix.flakGuns { open.append(.flakGun) }
+                if active(.missileTruck) < mix.missileTrucks { open.append(.missileTruck) }
+                if let unit = open.randomElement() {
+                    spawnGroundUnit(unit)
+                    lastTankSpawnTime = currentTime
+                }
             }
-            lastTankSpawnTime = currentTime
         }
 
-        // Jets
+        // Aircraft: jets, plus whichever drones and bombers this mission fields.
         let activeJets = jets.filter { $0.parent != nil }
-        if currentTime - lastJetSpawnTime > difficultyManager.jetSpawnInterval &&
-           activeJets.count < difficultyManager.maxActiveJets {
-            spawnJet()
-            lastJetSpawnTime = currentTime
+        if currentTime - lastJetSpawnTime > difficultyManager.jetSpawnInterval {
+            let drones = activeJets.filter { $0 is Drone }.count
+            let bombers = activeJets.filter { $0 is Bomber }.count
+            var open: [() -> Void] = []
+            if activeJets.count - drones - bombers < (mix.jets ?? difficultyManager.maxActiveJets) { open.append(spawnJet) }
+            if drones < mix.drones { open.append(spawnDrone) }
+            if bombers < mix.bombers { open.append(spawnBomber) }
+            if let spawn = open.randomElement() {
+                spawn()
+                lastJetSpawnTime = currentTime
+            }
         }
+    }
+
+    private func spawnGroundUnit(_ unit: EnemyUnit) {
+        switch unit {
+        case .jeep, .boat: spawnTank()
+        case .flakGun: spawnFlakGun()
+        case .missileTruck: spawnMissileTruck()
+        }
+    }
+
+    /// Outside the base defences and clear of the camp doors, so survivors can still board.
+    private func emplacementX() -> CGFloat? {
+        let minSafeX = GameConfig.baseX + GameConfig.baseDefenseRadius + 100
+        let taken = tanks.filter { $0.unit == .flakGun && $0.parent != nil }.map(\.position.x)
+        for _ in 0..<12 {
+            guard let camp = GameConfig.barracksPositions.randomElement() else { return nil }
+            let x = camp + (Bool.random() ? 1 : -1) * CGFloat.random(in: 330...620)
+            if x >= minSafeX, x <= GameConfig.worldWidth - 200, !taken.contains(where: { abs($0 - x) < 260 }) { return x }
+        }
+        return nil
+    }
+
+    private func spawnFlakGun() {
+        guard let x = emplacementX() else { return }
+        let gun = FlakGun(at: x)
+        worldNode.addChild(gun)
+        tanks.append(gun)
+        announceThreat("FLAK BATTERY AHEAD · KEEP MOVING")
+    }
+
+    private func spawnMissileTruck() {
+        let minSafeX = GameConfig.baseX + GameConfig.baseDefenseRadius + 100
+        let x = CGFloat.random(in: (minSafeX + 300)...(GameConfig.worldWidth - 300))
+        let truck = MissileTruck(at: x)
+        truck.patrolMinX = max(minSafeX, x - 600)
+        truck.patrolMaxX = min(GameConfig.worldWidth - 100, x + 600)
+        worldNode.addChild(truck)
+        tanks.append(truck)
+    }
+
+    /// Drones arrive from just off screen, on the side away from the base's air defences.
+    private func spawnDrone() {
+        let safeX = GameConfig.baseX + GameConfig.baseAirDefenseRadius + 150
+        var x = helicopter.position.x + (Bool.random() ? 1 : -1) * 1250
+        if x < safeX { x = max(safeX, helicopter.position.x + 1250) }
+        x = min(x, GameConfig.worldWidth + 100)
+        let drone = Drone(at: CGPoint(x: x, y: CGFloat.random(in: 450...780)))
+        worldNode.addChild(drone)
+        jets.append(drone)
+        announceThreat("DRONE INBOUND · TURN AND FIRE")
+    }
+
+    private func spawnBomber() {
+        let bomber = Bomber(flyingRight: Bool.random(), atY: CGFloat.random(in: 740...860))
+        worldNode.addChild(bomber)
+        jets.append(bomber)
+        announceThreat("BOMBER OVERHEAD · STAY CLEAR")
     }
 
     private func spawnTank() {
@@ -1215,8 +1301,8 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
     func damageEnemyVehicle(_ tank: Tank, byBomb: Bool) {
         guard tank.parent != nil, tank.takeDamage() else { return }
         score += GameConfig.scorePerTankKill
-        if !(tank is Boat) { jeepsDestroyed += 1 }
-        report(tank is Boat ? .shipSunk : .tankDestroyed)
+        if tank.unit == .jeep { jeepsDestroyed += 1 }
+        report(tank.unit == .boat ? .shipSunk : .tankDestroyed)
         if byBomb { report(.bombKill) }
     }
 
@@ -1403,9 +1489,9 @@ class GameScene: SKScene, SKPhysicsContactDelegate, InputDelegate, MenuNavigable
         hud.showMessage("HOSTAGE KILLED!", duration: 2.0)
     }
 
-    private func handleEnemyBulletHitHelicopter(bullet: SKNode?) {
+    func handleEnemyBulletHitHelicopter(bullet: SKNode?) {
         bullet?.removeFromParent()
-        guard !helicopter.isInvulnerable, helicopter.state != .destroyed else { return }
+        guard !godMode, !helicopter.isInvulnerable, helicopter.state != .destroyed else { return }
 
         if helicopter.takeDamage() {
             helicopterDestroyed()

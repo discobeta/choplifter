@@ -21,6 +21,7 @@
 		AA0000000000000000000301B1 /* Island.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000301 /* Island.swift */; };
 		AA0000000000000000000302B1 /* Boat.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000302 /* Boat.swift */; };
 		AA0000000000000000000303B1 /* Warship.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000303 /* Warship.swift */; };
+		AA0000000000000000000720B1 /* MekongCrossingEnemies.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000720 /* MekongCrossingEnemies.swift */; };
 		AA0000000000000000000304B1 /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000304 /* Profile.swift */; };
 		AA0000000000000000000305B1 /* MenuInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000305 /* MenuInput.swift */; };
 		AA0000000000000000000306B1 /* RankInsigniaNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000306 /* RankInsigniaNode.swift */; };
@@ -51,10 +52,30 @@
 		BD0000000000000000000000 /* Campaign.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000000 /* Campaign.swift */; };
 		BD0000000000000000000001 /* MissionBriefingScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000001 /* MissionBriefingScene.swift */; };
 		C2BFD8620C07257B3946ECFA /* take-on-me-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 14D5C8BF026681C06E721D96 /* take-on-me-8bit.mp3 */; };
+		AA0000000000000000000701B1 /* my-life-my-rules.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000701 /* my-life-my-rules.mp3 */; };
+		AA0000000000000000000702B1 /* never-gonna-give-you-up-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000702 /* never-gonna-give-you-up-8bit.mp3 */; };
+		AA0000000000000000000703B1 /* money-for-nothing-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000703 /* money-for-nothing-8bit.mp3 */; };
+		AA0000000000000000000704B1 /* rockit-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000704 /* rockit-8bit.mp3 */; };
+		AA0000000000000000000705B1 /* any-way-you-want-it-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000705 /* any-way-you-want-it-8bit.mp3 */; };
+		AA0000000000000000000706B1 /* paradise-city-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000706 /* paradise-city-8bit.mp3 */; };
+		AA0000000000000000000707B1 /* were-not-gonna-take-it-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000707 /* were-not-gonna-take-it-8bit.mp3 */; };
+		AA0000000000000000000708B1 /* girls-girls-girls-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000708 /* girls-girls-girls-8bit.mp3 */; };
+		AA0000000000000000000709B1 /* everybody-wants-to-rule-the-world-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000709 /* everybody-wants-to-rule-the-world-8bit.mp3 */; };
+		AA0000000000000000000710B1 /* take-my-breath-away-8bit.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000710 /* take-my-breath-away-8bit.mp3 */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		14D5C8BF026681C06E721D96 /* take-on-me-8bit.mp3 */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = audio.mp3; path = "take-on-me-8bit.mp3"; sourceTree = "<group>"; };
+		AA0000000000000000000701 /* my-life-my-rules.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "my-life-my-rules.mp3"; sourceTree = "<group>"; };
+		AA0000000000000000000702 /* never-gonna-give-you-up-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "never-gonna-give-you-up-8bit.mp3"; sourceTree = "<group>"; };
+		AA0000000000000000000703 /* money-for-nothing-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "money-for-nothing-8bit.mp3"; sourceTree = "<group>"; };
+		AA0000000000000000000704 /* rockit-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "rockit-8bit.mp3"; sourceTree = "<group>"; };
+		AA0000000000000000000705 /* any-way-you-want-it-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "any-way-you-want-it-8bit.mp3"; sourceTree = "<group>"; };
+		AA0000000000000000000706 /* paradise-city-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "paradise-city-8bit.mp3"; sourceTree = "<group>"; };
+		AA0000000000000000000707 /* were-not-gonna-take-it-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "were-not-gonna-take-it-8bit.mp3"; sourceTree = "<group>"; };
+		AA0000000000000000000708 /* girls-girls-girls-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "girls-girls-girls-8bit.mp3"; sourceTree = "<group>"; };
+		AA0000000000000000000709 /* everybody-wants-to-rule-the-world-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "everybody-wants-to-rule-the-world-8bit.mp3"; sourceTree = "<group>"; };
+		AA0000000000000000000710 /* take-my-breath-away-8bit.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "take-my-breath-away-8bit.mp3"; sourceTree = "<group>"; };
 		26DAA976079B2F535F545CD3 /* MusicCollectionScene.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MusicCollectionScene.swift; sourceTree = "<group>"; };
 		AA0000000000000000000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		AA0000000000000000000002 /* GameViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewController.swift; sourceTree = "<group>"; };
@@ -89,6 +110,7 @@
 		AA0000000000000000000301 /* Island.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Island.swift; sourceTree = "<group>"; };
 		AA0000000000000000000302 /* Boat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Boat.swift; sourceTree = "<group>"; };
 		AA0000000000000000000303 /* Warship.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Warship.swift; sourceTree = "<group>"; };
+		AA0000000000000000000720 /* MekongCrossingEnemies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MekongCrossingEnemies.swift; sourceTree = "<group>"; };
 		AA0000000000000000000304 /* Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Profile.swift; sourceTree = "<group>"; };
 		AA0000000000000000000305 /* MenuInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuInput.swift; sourceTree = "<group>"; };
 		AA0000000000000000000306 /* RankInsigniaNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RankInsigniaNode.swift; sourceTree = "<group>"; };
@@ -140,6 +162,7 @@
 				AA0000000000000000000301 /* Island.swift */,
 				AA0000000000000000000302 /* Boat.swift */,
 				AA0000000000000000000303 /* Warship.swift */,
+				AA0000000000000000000720 /* MekongCrossingEnemies.swift */,
 				AA0000000000000000000304 /* Profile.swift */,
 				AA0000000000000000000305 /* MenuInput.swift */,
 				AA0000000000000000000306 /* RankInsigniaNode.swift */,
@@ -168,6 +191,16 @@
 				26DAA976079B2F535F545CD3 /* MusicCollectionScene.swift */,
 				FD520F30095D00BDBD04F4C0 /* all-along-the-watchtower-8bit.mp3 */,
 				14D5C8BF026681C06E721D96 /* take-on-me-8bit.mp3 */,
+				AA0000000000000000000701 /* my-life-my-rules.mp3 */,
+				AA0000000000000000000702 /* never-gonna-give-you-up-8bit.mp3 */,
+				AA0000000000000000000703 /* money-for-nothing-8bit.mp3 */,
+				AA0000000000000000000704 /* rockit-8bit.mp3 */,
+				AA0000000000000000000705 /* any-way-you-want-it-8bit.mp3 */,
+				AA0000000000000000000706 /* paradise-city-8bit.mp3 */,
+				AA0000000000000000000707 /* were-not-gonna-take-it-8bit.mp3 */,
+				AA0000000000000000000708 /* girls-girls-girls-8bit.mp3 */,
+				AA0000000000000000000709 /* everybody-wants-to-rule-the-world-8bit.mp3 */,
+				AA0000000000000000000710 /* take-my-breath-away-8bit.mp3 */,
 				B3D125B29BB529CAF0CFD323 /* BossEnemy.swift */,
 			);
 			path = ChopLifter;
@@ -250,6 +283,16 @@
 				AA0000000000000000000207B1 /* eye-of-the-tiger-8bit.mp3 in Resources */,
 				6AA6464D71C3C0067663C779 /* all-along-the-watchtower-8bit.mp3 in Resources */,
 				C2BFD8620C07257B3946ECFA /* take-on-me-8bit.mp3 in Resources */,
+				AA0000000000000000000701B1 /* my-life-my-rules.mp3 in Resources */,
+				AA0000000000000000000702B1 /* never-gonna-give-you-up-8bit.mp3 in Resources */,
+				AA0000000000000000000703B1 /* money-for-nothing-8bit.mp3 in Resources */,
+				AA0000000000000000000704B1 /* rockit-8bit.mp3 in Resources */,
+				AA0000000000000000000705B1 /* any-way-you-want-it-8bit.mp3 in Resources */,
+				AA0000000000000000000706B1 /* paradise-city-8bit.mp3 in Resources */,
+				AA0000000000000000000707B1 /* were-not-gonna-take-it-8bit.mp3 in Resources */,
+				AA0000000000000000000708B1 /* girls-girls-girls-8bit.mp3 in Resources */,
+				AA0000000000000000000709B1 /* everybody-wants-to-rule-the-world-8bit.mp3 in Resources */,
+				AA0000000000000000000710B1 /* take-my-breath-away-8bit.mp3 in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -276,6 +319,7 @@
 				AA0000000000000000000301B1 /* Island.swift in Sources */,
 				AA0000000000000000000302B1 /* Boat.swift in Sources */,
 				AA0000000000000000000303B1 /* Warship.swift in Sources */,
+				AA0000000000000000000720B1 /* MekongCrossingEnemies.swift in Sources */,
 				AA0000000000000000000304B1 /* Profile.swift in Sources */,
 				AA0000000000000000000305B1 /* MenuInput.swift in Sources */,
 				AA0000000000000000000306B1 /* RankInsigniaNode.swift in Sources */,

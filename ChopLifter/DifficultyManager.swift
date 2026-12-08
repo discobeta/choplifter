@@ -12,7 +12,7 @@ class DifficultyManager {
     let maxActiveJeeps: Int
 
     init(level: Int = 1) {
-        maxActiveJeeps = max(1, min(GameConfig.totalLevels, level))
+        maxActiveJeeps = max(1, min(CampaignMission.chapterLength, level))
         baseDangerLevel = max(0, level - 1) * GameConfig.dangerPerLevel
         dangerLevel = baseDangerLevel
     }

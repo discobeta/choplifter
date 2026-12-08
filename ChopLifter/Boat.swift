@@ -26,6 +26,7 @@ class Boat: Tank {
 
     // MARK: - Override points
 
+    override var unit: EnemyUnit { .boat }
     override var moveSpeed: CGFloat { GameConfig.boatSpeed }
     override var fireInterval: TimeInterval { GameConfig.tankFireInterval }
     override var projectileKind: ProjectileKind { .shell }

@@ -22,7 +22,18 @@ struct MusicTrack: Equatable {
         .init(title: "Carry On Wayward Son", artist: "Kansas", album: "Leftoverture", artwork: "album_leftoverture", file: "carry-on-wayward-son-8bit", unlockLevel: 7, version: "8-bit"),
         .init(title: "The Final Countdown", artist: "Europe", album: "The Final Countdown", artwork: "album_the_final_countdown", file: "the-final-countdown-8bit", unlockLevel: 8, version: "8-bit"),
         .init(title: "Eye of the Tiger", artist: "Survivor", album: "Eye of the Tiger", artwork: "album_eye_of_the_tiger", file: "eye-of-the-tiger-8bit", unlockLevel: 9, version: "8-bit"),
-        .init(title: "Take On Me", artist: "a-ha", album: "Hunting High and Low", artwork: "album_hunting_high_and_low", file: "take-on-me-8bit", unlockLevel: 10, version: "8-bit · UwUrGot")
+        .init(title: "Take On Me", artist: "a-ha", album: "Hunting High and Low", artwork: "album_hunting_high_and_low", file: "take-on-me-8bit", unlockLevel: 10, version: "8-bit · UwUrGot"),
+        // Mekong Crossing uses mission artwork for each track.
+        .init(title: "My Life, My Rules", artist: "DJ Elynzoo", album: "My Life, My Rules", artwork: "album_my_life_my_rules", file: "my-life-my-rules", unlockLevel: 11, version: ""),
+        .init(title: "Never Gonna Give You Up", artist: "Rick Astley", album: "Whenever You Need Somebody", artwork: "album_never_gonna_give_you_up", file: "never-gonna-give-you-up-8bit", unlockLevel: 12, version: "8-bit"),
+        .init(title: "Money for Nothing", artist: "Dire Straits", album: "Brothers in Arms", artwork: "album_money_for_nothing", file: "money-for-nothing-8bit", unlockLevel: 13, version: "8-bit · Raxlen Slice"),
+        .init(title: "Rockit", artist: "Herbie Hancock", album: "Future Shock", artwork: "album_rockit", file: "rockit-8bit", unlockLevel: 14, version: "8-bit · Raxlen Slice"),
+        .init(title: "Any Way You Want It", artist: "Journey", album: "Departure", artwork: "album_any_way_you_want_it", file: "any-way-you-want-it-8bit", unlockLevel: 15, version: "8-bit · Raxlen Slice"),
+        .init(title: "Paradise City", artist: "Guns N' Roses", album: "Appetite for Destruction", artwork: "album_paradise_city", file: "paradise-city-8bit", unlockLevel: 16, version: "8-bit · Raxlen Slice"),
+        .init(title: "We're Not Gonna Take It", artist: "Twisted Sister", album: "Stay Hungry", artwork: "album_were_not_gonna_take_it", file: "were-not-gonna-take-it-8bit", unlockLevel: 17, version: "8-bit · Raxlen Slice"),
+        .init(title: "Girls, Girls, Girls", artist: "Mötley Crüe", album: "Girls, Girls, Girls", artwork: "album_girls_girls_girls", file: "girls-girls-girls-8bit", unlockLevel: 18, version: "8-bit · Raxlen Slice"),
+        .init(title: "Everybody Wants to Rule the World", artist: "Tears for Fears", album: "Songs from the Big Chair", artwork: "album_everybody_wants_to_rule_the_world", file: "everybody-wants-to-rule-the-world-8bit", unlockLevel: 19, version: "8-bit · Raxlen Slice"),
+        .init(title: "Take My Breath Away", artist: "Berlin", album: "Top Gun (Original Motion Picture Soundtrack)", artwork: "album_take_my_breath_away", file: "take-my-breath-away-8bit", unlockLevel: 20, version: "8-bit · Raxlen Slice")
     ]
 }
 

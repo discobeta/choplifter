@@ -32,6 +32,16 @@ class Island: SKNode {
         Effects.flattenArtwork(in: self, using: view, preserving: palms)
     }
 
+    /// Recolours the flattened artwork to sit in a scene's light (river mud, a moonlit bay).
+    func restyle(tint: UIColor, amount: CGFloat, showPalms: Bool) {
+        for palm in children where palm.name == "palm" { palm.isHidden = !showPalms }
+        func apply(_ node: SKNode) {
+            if let sprite = node as? SKSpriteNode { sprite.color = tint; sprite.colorBlendFactor = amount }
+            node.children.forEach(apply)
+        }
+        apply(self)
+    }
+
     private func buildVisual(width: CGFloat, rng: inout SeededGenerator) {
         let half = width / 2
         let slope: CGFloat = 90          // how far the beach runs out beyond the flat top

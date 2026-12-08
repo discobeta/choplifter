@@ -38,7 +38,7 @@ class GameOverScene: SKScene, MenuNavigable {
         setupStats()
         setupBadges()
         setupActions()
-        let epilogue = won ? CampaignMission.mission(10).aftermath : "The rescue corridor is still open. Regroup at Haven and fly again."
+        let epilogue = won ? CampaignMission.mission(GameConfig.totalLevels).aftermath : "The rescue corridor is still open. Regroup at Haven and fly again."
         let story = CampaignStyle.text(epilogue, x: 220, y: size.height * 0.76, size: 26, width: 1480, font: MenuStyle.bodyFont)
         story.zPosition = 15; addChild(story)
     }

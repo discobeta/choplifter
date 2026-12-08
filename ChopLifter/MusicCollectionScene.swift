@@ -6,6 +6,10 @@ final class MusicCollectionScene: SKScene, MenuNavigable {
     private var transitioning = false
     private(set) var selectedIndex = 0
     private let columns = 5
+    /// One chapter's records per page.
+    private let pageSize = CampaignMission.chapterLength
+    private var page: Int { selectedIndex / pageSize }
+    private let pageLabel = CampaignStyle.text("", x: 1500, y: 936, size: 21, color: MenuStyle.dim)
     private let cardSize = CGSize(width: 190, height: 270)
     private var cards: [SKNode] = []
     private var highlight: SKShapeNode!
@@ -28,12 +32,14 @@ final class MusicCollectionScene: SKScene, MenuNavigable {
         addChild(CampaignStyle.text("\(pilot)  ·  \(music.availableTracks.count) / \(music.tracks.count) RECORDS", x: 740, y: 936, size: 25, color: CampaignStyle.amber))
         addChild(CampaignStyle.text("Every new level adds a song to your loop.", x: 740, y: 890, size: 23, font: MenuStyle.bodyFont))
 
-        addChild(detail); addChild(playback)
+        pageLabel.name = "pageLabel"
+        addChild(detail); addChild(playback); addChild(pageLabel)
         for (index, track) in music.tracks.enumerated() {
             let card = SKNode()
             card.name = "musicTrack\(index)"
-            card.position = CGPoint(x: 835 + CGFloat(index % columns) * 214,
-                                    y: 702 - CGFloat(index / columns) * 308)
+            let slot = index % pageSize
+            card.position = CGPoint(x: 835 + CGFloat(slot % columns) * 214,
+                                    y: 702 - CGFloat(slot / columns) * 308)
             let panel = SKShapeNode(rectOf: cardSize, cornerRadius: 6)
             panel.fillColor = UIColor(white: 0, alpha: 0.45)
             panel.strokeColor = CampaignStyle.paper.withAlphaComponent(0.15)
@@ -87,6 +93,9 @@ final class MusicCollectionScene: SKScene, MenuNavigable {
         let track = music.tracks[selectedIndex]
         let available = track.unlockLevel <= music.unlockedLevel
         highlight.position = cards[selectedIndex].position
+        for (index, card) in cards.enumerated() { card.isHidden = index / pageSize != page }
+        let pages = (cards.count + pageSize - 1) / pageSize
+        pageLabel.text = pages > 1 ? "\(page == 0 ? "" : "◀ ")\(CampaignMission.chapterTitle(page))  ·  \(page + 1) / \(pages)\(page == pages - 1 ? "" : " ▶")" : ""
         detail.removeAllChildren()
         let cover = makeCover(track, available: available, side: 400)
         cover.position = CGPoint(x: 350, y: 641); detail.addChild(cover)
@@ -122,11 +131,13 @@ final class MusicCollectionScene: SKScene, MenuNavigable {
     func menuNavigate(_ direction: MenuDirection) {
         guard !transitioning else { return }
         var next = selectedIndex
+        let local = selectedIndex % pageSize
         switch direction {
-        case .left: if next % columns > 0 { next -= 1 }
-        case .right: if next % columns < columns - 1 { next += 1 }
-        case .up: next -= columns
-        case .down: next += columns
+        // Moving past the edge turns to the neighbouring chapter's page, keeping the row.
+        case .left: next = local % columns > 0 ? next - 1 : next - pageSize + columns - 1
+        case .right: next = local % columns < columns - 1 ? next + 1 : next + pageSize - columns + 1
+        case .up: if local >= columns { next -= columns }
+        case .down: if local + columns < pageSize { next += columns }
         }
         guard music.tracks.indices.contains(next) else { return }
         selectedIndex = next

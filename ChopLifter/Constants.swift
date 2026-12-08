@@ -25,7 +25,7 @@ struct GameConfig {
 
     // Levels
     /// Number of missions to complete before the campaign is won. Each uses a different backdrop.
-    static let totalLevels = 10
+    static let totalLevels = 20
     /// Extra danger applied at the start of each level beyond the first.
     static let dangerPerLevel = 2
 
@@ -109,6 +109,28 @@ struct GameConfig {
     static let jetSpeed: CGFloat = 450
     static let jetBulletSpeed: CGFloat = 400
     static let jetSize = CGSize(width: 50, height: 20)
+
+    // Mekong Crossing enemies
+    static let droneSpeed: CGFloat = 250
+    static let droneFireInterval: TimeInterval = 1.7
+    static let droneStandoff: CGFloat = 380
+    static let bomberSpeed: CGFloat = 210
+    static let bomberHealth = 4
+    static let bomberDropInterval: TimeInterval = 0.5
+    static let flakHealth = 3
+    static let flakFireInterval: TimeInterval = 2.8
+    static let flakRange: CGFloat = 1100
+    static let flakShellSpeed: CGFloat = 430
+    static let flakFragments = 8
+    static let missileTruckSpeed: CGFloat = 32
+    static let missileTruckHealth = 3
+    static let missileFireInterval: TimeInterval = 5.5
+    static let missileRange: CGFloat = 900
+    /// Slower than the helicopter, so flying away or boosting always shakes it.
+    static let homingMissileSpeed: CGFloat = 320
+    static let homingMissileTurnRate: CGFloat = 1.5
+    /// Flak, missile trucks and drones hold fire on a helicopter this close to the ground, so landings stay possible.
+    static let groundGunMinimumTargetHeight: CGFloat = 170
 
     // Base
     static let baseSize = CGSize(width: 200, height: 20)

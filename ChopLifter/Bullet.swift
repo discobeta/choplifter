@@ -4,7 +4,7 @@ class Bullet: SKNode {
 
     // MARK: - Visual nodes
     /// Whatever is drawn for this projectile; rotated to face its direction of travel.
-    private var visualNode: SKNode!
+    var visualNode: SKNode!
 
     // MARK: - Properties
     let owner: BulletOwner

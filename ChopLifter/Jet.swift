@@ -3,15 +3,19 @@ import SpriteKit
 class Jet: SKNode {
 
     // MARK: - Visual nodes
-    private var bodyNode: SKSpriteNode!
+    var bodyNode: SKSpriteNode!
 
     // MARK: - Properties
     var flyingRight: Bool
     var hasDroppedBomb: Bool = false
-    private var fireCooldown: TimeInterval = 0
+    var fireCooldown: TimeInterval = 0
+    /// Player hits needed to bring it down. Base missiles always destroy it outright.
+    var health = 1
+    /// Where the helicopter is, when it is flying; set by the scene before each update.
+    var targetPosition: CGPoint?
     var flySpeed: CGFloat = GameConfig.jetSpeed
-    private(set) var isCrashing = false
-    private(set) var isDestroyed = false
+    var isCrashing = false
+    var isDestroyed = false
 
     // MARK: - Init
 
@@ -34,14 +38,14 @@ class Jet: SKNode {
 
     // MARK: - Visual setup
 
-    private func buildVisual() {
+    func buildVisual() {
         bodyNode = SKSpriteNode(imageNamed: "campaign_jet")
         bodyNode.size = CGSize(width: 145, height: 72.5)
         bodyNode.xScale = flyingRight ? -1 : 1
         addChild(bodyNode)
     }
 
-    private func setupPhysics() {
+    func setupPhysics() {
         let body = SKPhysicsBody(rectangleOf: GameConfig.jetSize)
         body.isDynamic = true
         body.allowsRotation = false
@@ -96,8 +100,27 @@ class Jet: SKNode {
         return bullet
     }
 
+    /// Everything this aircraft launches this frame. Jets strafe in range and bomb once overhead.
+    func attack(target: CGPoint) -> [Bullet] {
+        var shots: [Bullet] = []
+        let horizontal = abs(position.x - target.x)
+        if horizontal < 600 && abs(position.y - target.y) < 400, let bullet = fire(toward: target) {
+            shots.append(bullet)
+        }
+        if horizontal < 100 && position.y > target.y, let bomb = dropBomb(atX: target.x) {
+            shots.append(bomb)
+        }
+        return shots
+    }
+
     func takeDamage() -> Bool {
         guard !isCrashing, !isDestroyed else { return false }
+        health -= 1
+        if health > 0 {
+            bodyNode.run(.sequence([.colorize(with: .white, colorBlendFactor: 0.8, duration: 0.04),
+                                    .colorize(withColorBlendFactor: 0, duration: 0.1)]), withKey: "damage")
+            return false
+        }
         isDestroyed = true
         explode()
         return true

@@ -1,5 +1,10 @@
 import SpriteKit
 
+/// Every surface enemy, for spawn caps and kill tallies.
+enum EnemyUnit {
+    case jeep, boat, flakGun, missileTruck
+}
+
 /// Jeep with a mounted machine gun. Keeps the shared ground-enemy type used by sea units.
 /// `Boat` subclasses it for sea levels; the hooks marked "override point" are what it changes.
 class Tank: SKNode {
@@ -21,6 +26,8 @@ class Tank: SKNode {
     var patrolMaxX: CGFloat = GameConfig.worldWidth
 
     // MARK: - Override points
+
+    var unit: EnemyUnit { .jeep }
 
     /// Patrol speed in points per second.
     var moveSpeed: CGFloat { GameConfig.tankSpeed }

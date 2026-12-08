@@ -28,13 +28,20 @@ final class MissionBriefingScene: SKScene, MenuNavigable {
         let art = CampaignStyle.art(mission.artwork, size: size); art.zPosition = -20; addChild(art)
         let shade = SKSpriteNode(color: CampaignStyle.ink.withAlphaComponent(0.88), size: CGSize(width: 1120, height: size.height))
         shade.anchorPoint = .zero; shade.zPosition = -10; addChild(shade)
-        addChild(CampaignStyle.text("CHOPLIFTER / RIVER OF HOPE", x: 100, y: 985, size: 22, color: CampaignStyle.amber))
-        addChild(CampaignStyle.text(String(format: "FLIGHT BRIEFING    /    %02d — 10", level), x: 100, y: 895, size: 25, color: CampaignStyle.amber))
+        let chapter = CampaignMission.chapter(for: level)
+        if chapter > 0 {
+            // The Mekong Crossing panoramas are brighter than the river paintings; back the side panel.
+            let panel = SKSpriteNode(color: CampaignStyle.ink.withAlphaComponent(0.62), size: CGSize(width: 660, height: 440))
+            panel.position = CGPoint(x: 1530, y: 360); panel.zPosition = -5; addChild(panel)
+        }
+        addChild(CampaignStyle.text("CHOPLIFTER / \(CampaignMission.chapterTitle(chapter))", x: 100, y: 985, size: 22, color: CampaignStyle.amber))
+        addChild(CampaignStyle.text(String(format: "FLIGHT BRIEFING    /    %02d — %02d", level, GameConfig.totalLevels), x: 100, y: 895, size: 25, color: CampaignStyle.amber))
         addChild(CampaignStyle.text(mission.title, x: 100, y: 815, size: 65, font: MenuStyle.titleFont))
         addChild(CampaignStyle.text(mission.location, x: 100, y: 752, size: 24, color: MenuStyle.dim))
         addChild(CampaignStyle.text(mission.briefing, x: 100, y: 692, size: 30, width: 920, font: MenuStyle.bodyFont))
         let narrative = previousRescued.map { "PREVIOUS LIFT: \($0) PEOPLE SAFE\n" + CampaignMission.mission(level - 1).aftermath }
-            ?? "OPERATION LANTERN\nTen missions. One river. Every seat is a way home."
+            ?? (chapter == 0 ? "OPERATION LANTERN\nTen missions. One river. Every seat is a way home."
+                : "OPERATION LANTERN / MEKONG CROSSING\nTen more missions, from the terraces to the sea. Nobody gets left on the road.")
         addChild(CampaignStyle.text(narrative, x: 100, y: 480, size: 24, color: CampaignStyle.amber, width: 910))
         var objectives = "01  FIRE AT CAMP DOORS TO RELEASE SURVIVORS\n02  HOLD FIRE · LAND BESIDE THEM · 16 SEATS\n03  RETURN TO BASE TO UNLOAD AND REPAIR"
         if let boss = BossEncounter.encounter(at: level) { objectives += "\n04  DEFEAT \(boss.title) TO CLEAR THIS SECTOR" }
@@ -52,8 +59,12 @@ final class MissionBriefingScene: SKScene, MenuNavigable {
             addChild(CampaignStyle.text("RESCUE + BOSS DEFEAT REQUIRED", x: 1240, y: 365, size: 20, color: CampaignStyle.amber))
         } else {
             let badge = CampaignStyle.insignia(); badge.setScale(1.8); badge.position = CGPoint(x: 1515, y: 610); addChild(badge)
-            addChild(CampaignStyle.text(mission.environment.operationsTitle, x: 1260, y: 510, size: 26))
-            addChild(CampaignStyle.text("CALLSIGN  LANTERN\nCAPACITY  16 SURVIVORS\nAIRFRAMES \(lives)", x: 1260, y: 440, size: 23, width: 570))
+            // A fourth line (new threat) needs the card lifted clear of the record panel below.
+            let lift: CGFloat = mission.newThreat == nil ? 0 : 24
+            addChild(CampaignStyle.text(mission.environment.operationsTitle, x: 1260, y: 510 + lift, size: 26))
+            var card = "CALLSIGN  LANTERN\nCAPACITY  16 SURVIVORS\nAIRFRAMES \(lives)"
+            if let threat = mission.newThreat { card += "\nNEW THREAT  \(threat)" }
+            addChild(CampaignStyle.text(card, x: 1260, y: 440 + lift, size: 23, width: 570))
         }
         if let track = MusicManager.shared.availableTracks.first(where: { $0.unlockLevel == level }) {
             addChild(CampaignStyle.text(String(format: "LEVEL %02d RECORD / IN YOUR LOOP", level), x: 1240, y: 322, size: 20, color: CampaignStyle.amber))
